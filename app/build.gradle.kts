@@ -24,7 +24,7 @@ configure<ApplicationExtension> {
 
     defaultConfig {
         applicationId = "org.breezyweather"
-        versionCode = 60203
+        versionCode = 60204
         versionName = "6.2.3"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
@@ -68,7 +68,7 @@ configure<ApplicationExtension> {
     buildTypes {
         named("debug") {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-r${getCommitCount()}"
+            versionNameSuffix = "-kma2"
         }
         named("release") {
             isShrinkResources = true
