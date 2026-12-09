@@ -58,6 +58,7 @@ import org.breezyweather.R
 import org.breezyweather.common.extensions.currentLocale
 import org.breezyweather.common.source.ConfigurableSource
 import org.breezyweather.common.source.HttpSource
+import org.breezyweather.common.source.KoreaSources
 import org.breezyweather.common.source.NonFreeNetSource
 import org.breezyweather.common.source.RemovedSource
 import org.breezyweather.common.source.WeatherSource
@@ -328,6 +329,8 @@ internal fun getCompatibleSources(
     }
 
     return sourceManager.getSupportedFeatureSources(feature, location, selectedSource)
+        // 대한민국 위치에서는 기상청(+최소 폴백)만 보여 주고, 해외·타국 소스는 숨긴다
+        .filter { KoreaSources.isVisible(it.id, location.countryCode) }
         .groupBy { it.getGroup(location, feature) }
         .toSortedMap(groupComparator)
         .mapValues { m ->

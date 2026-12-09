@@ -700,7 +700,7 @@
     <string name="settings_per_location_summary">Additional customizations for this location</string>
     <string name="settings_per_location_theme">Theme</string>
     <string name="settings_weather_sources">Weather sources</string>
-    <string name="settings_weather_sources_summary">Default weather source for new locations, custom API keys, other source settings</string>
+    <string name="settings_weather_sources_summary">KMA (South Korea) shared API key and default source</string>
     <string name="settings_weather_sources_section_general" translatable="false">@string/settings_section_general</string>
     <string name="settings_weather_sources_default_source">Default source for new locations</string>
     <string name="settings_weather_source_non_freenet">%s (non-free network service)</string>
@@ -732,9 +732,20 @@
     <string name="settings_weather_source_met_office_api_key" translatable="false">@string/settings_source_api_key</string>
     <string name="settings_weather_source_aemet_api_key" translatable="false">@string/settings_source_api_key</string>
     <string name="settings_weather_source_infoplaza_api_key" translatable="false">@string/settings_source_api_key</string>
-    <string name="settings_weather_source_kma_api_key" translatable="false">@string/settings_source_api_key</string>
-    <string name="settings_weather_source_kma_air_quality_api_key">AirKorea API key (optional)</string>
-    <string name="settings_weather_source_kma_air_quality_api_key_summary">Leave empty to use the key above</string>
+    <string name="settings_weather_source_kma_title">KMA (South Korea)</string>
+    <string name="settings_weather_source_kma_api_key">Public data portal API key (KMA &amp; AirKorea)</string>
+    <string name="settings_weather_source_kma_api_key_empty">Not registered yet — enter the general API key issued by data.go.kr</string>
+    <string name="settings_weather_source_kma_api_key_set">Registered · ends with %1$s</string>
+    <string name="settings_weather_source_kma_api_key_needed">%s · API key required</string>
+    <string name="settings_weather_source_kma_api_key_needed_summary">Register one general API key from data.go.kr (Public Data Portal). The KMA forecast and AirKorea air quality both use that single key.</string>
+    <string name="settings_weather_source_kma_apply_locations">Apply KMA to Korean locations</string>
+    <string name="settings_weather_source_kma_apply_locations_summary">Set saved South Korean locations to the automatic choice (KMA forecast + AirKorea air quality)</string>
+    <string name="settings_weather_source_kma_apply_locations_done">Updated %1$d location(s)</string>
+    <string name="settings_weather_source_kma_apply_locations_none">All South Korean locations already use KMA</string>
+    <string name="settings_weather_sources_show_all">Other countries and sources</string>
+    <string name="settings_weather_sources_show_all_off">Hidden — tap to show</string>
+    <string name="settings_weather_sources_show_all_on">Showing all sources — tap to hide</string>
+    <string name="settings_kma_api_key_card_summary">One shared key from data.go.kr makes the forecast and air quality come from KMA and AirKorea.</string>
     <!-- Synonym of instance: Server -->
     <string name="settings_source_instance">Instance</string>
     <string name="settings_source_instance_invalid">Must be an https URL ending with a /</string>

@@ -17,6 +17,7 @@
 package org.breezyweather.ui.settings.compose
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -39,9 +40,11 @@ import org.breezyweather.ui.settings.preference.smallSeparatorItem
 fun RootSettingsView(
     onNavigateTo: (route: String) -> Unit,
     onNavigateBack: () -> Unit,
+    kmaApiKeyRegistered: () -> Boolean = { true },
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = generateCollapsedScrollBehavior()
+    val isKmaConfigured = kmaApiKeyRegistered()
 
     Material3Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -126,9 +129,23 @@ fun RootSettingsView(
             smallSeparatorItem()
             clickablePreferenceItem(R.string.settings_weather_sources) { id ->
                 PreferenceViewWithCard(
-                    titleId = id,
+                    title = stringResource(id),
                     iconId = R.drawable.ic_factory,
-                    summaryId = R.string.settings_weather_sources_summary,
+                    summary = if (isKmaConfigured) {
+                        stringResource(R.string.settings_weather_sources_summary)
+                    } else {
+                        stringResource(R.string.settings_kma_api_key_card_summary)
+                    },
+                    surface = if (isKmaConfigured) {
+                        MaterialTheme.colorScheme.surface
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                    onSurface = if (isKmaConfigured) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    },
                     isLast = true
                 ) {
                     onNavigateTo(SettingsScreenRouter.WeatherProviders.route)

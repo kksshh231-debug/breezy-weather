@@ -30,7 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import breezyweather.data.location.LocationRepository
 import breezyweather.domain.location.model.Location
+import breezyweather.domain.location.model.applyDefaultPreset
 import breezyweather.domain.source.SourceFeature
 import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
@@ -40,6 +42,8 @@ import kotlinx.coroutines.launch
 import org.breezyweather.common.activities.BreezyActivity
 import org.breezyweather.common.bus.EventBus
 import org.breezyweather.common.extensions.hasPermission
+import org.breezyweather.common.source.ConfigurableSource
+import org.breezyweather.common.source.KoreaSources
 import org.breezyweather.common.utils.helpers.IntentHelper
 import org.breezyweather.common.utils.helpers.PermissionHelper
 import org.breezyweather.domain.settings.SettingsChangedMessage
@@ -68,6 +72,8 @@ class SettingsActivity : BreezyActivity() {
     @Inject lateinit var sourceManager: SourceManager
 
     @Inject lateinit var refreshHelper: RefreshHelper
+
+    @Inject lateinit var locationRepository: LocationRepository
 
     companion object {
         const val KEY_SETTINGS_ACTIVITY_START_DESTINATION =
@@ -212,7 +218,8 @@ class SettingsActivity : BreezyActivity() {
             composable(SettingsScreenRouter.Root.route) {
                 RootSettingsView(
                     onNavigateTo = { navController.navigate(it) },
-                    onNavigateBack = { onBack() }
+                    onNavigateBack = { onBack() },
+                    kmaApiKeyRegistered = { isKmaApiKeyRegistered() }
                 )
             }
             composable(SettingsScreenRouter.BackgroundUpdates.route) {
@@ -308,7 +315,8 @@ class SettingsActivity : BreezyActivity() {
                     onNavigateBack = { onBack() },
                     worldwideSources = sourceManager
                         .getSupportedFeatureSources(SourceFeature.FORECAST, Location()),
-                    configurableSources = sourceManager.getConfigurableSources()
+                    configurableSources = sourceManager.getConfigurableSources(),
+                    onApplyKmaToKoreanLocations = { applyKmaToKoreanLocations() }
                 )
             }
             composable(SettingsScreenRouter.Debug.route) {
@@ -320,6 +328,45 @@ class SettingsActivity : BreezyActivity() {
                 )
             }
         }
+    }
+
+    /**
+     * 공공데이터포털 공용 인증키가 들어 있는지.
+     */
+    private fun isKmaApiKeyRegistered(): Boolean {
+        return (sourceManager.getWeatherSource(KoreaSources.KMA_ID) as? ConfigurableSource)?.isConfigured == true
+    }
+
+    /**
+     * 저장된 대한민국 위치를 '자동' 기준(기상청 예보 + 에어코리아 대기질)으로 다시 맞춘다.
+     * 위치를 나중에 추가했거나, 키를 나중에 넣어 아직 Open-Meteo로 남아 있는 경우를 위한 버튼.
+     *
+     * @return 실제로 바뀐 위치 수
+     */
+    private suspend fun applyKmaToKoreanLocations(): Int {
+        if (!isKmaApiKeyRegistered()) return 0
+
+        var changed = 0
+        locationRepository.getAllLocations(withParameters = false).forEach { location ->
+            if (!KoreaSources.isKorea(location.countryCode)) return@forEach
+
+            val updated = location.applyDefaultPreset(sourceManager)
+            if (updated.forecastSource != location.forecastSource ||
+                updated.airQualitySource != location.airQualitySource ||
+                updated.currentSource != location.currentSource
+            ) {
+                refreshHelper.updateLocation(updated, location.formattedId)
+                changed++
+            }
+        }
+
+        if (changed > 0) {
+            // 메인 화면이 위치 목록을 다시 읽도록 알린다
+            EventBus.instance
+                .with(SettingsChangedMessage::class.java)
+                .postValue(SettingsChangedMessage())
+        }
+        return changed
     }
 
     private fun postNotificationPermission(

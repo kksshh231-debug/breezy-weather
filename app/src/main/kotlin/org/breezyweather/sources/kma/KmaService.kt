@@ -88,7 +88,7 @@ class KmaService @Inject constructor(
     @Named("JsonClient") client: Retrofit.Builder,
 ) : HttpSource(), WeatherSource, ConfigurableSource, LocationParametersSource {
 
-    override val id = "kma"
+    override val id = SOURCE_ID
 
     override val name by lazy {
         if (isKoreanLocale) {
@@ -830,14 +830,12 @@ class KmaService @Inject constructor(
     private var kmaApiKey: String
         set(value) {
             config.edit().putString("kmaApiKey", value).apply()
+            // 예전 버전에서 따로 넣어 둔 에어코리아 키가 공용 키를 가리지 않도록 지운다
+            if (config.getString("airQualityApiKey", null) != null) {
+                config.edit().remove("airQualityApiKey").apply()
+            }
         }
         get() = config.getString("kmaApiKey", null) ?: ""
-
-    private var airQualityApiKey: String
-        set(value) {
-            config.edit().putString("airQualityApiKey", value).apply()
-        }
-        get() = config.getString("airQualityApiKey", null) ?: ""
 
     /**
      * 공공데이터포털 인증키는 「Encoding」과 「Decoding」 두 가지 형태로 보여 준다.
@@ -857,10 +855,10 @@ class KmaService @Inject constructor(
 
     private fun resolvedWeatherApiKey(): String = normalizeApiKey(kmaApiKey)
 
-    private fun resolvedAirQualityApiKey(): String {
-        val airKey = normalizeApiKey(airQualityApiKey)
-        return airKey.ifEmpty { resolvedWeatherApiKey() }
-    }
+    /**
+     * 공공데이터포털 인증키는 계정당 하나이므로, 기상청과 에어코리아가 같은 키를 쓴다.
+     */
+    private fun resolvedAirQualityApiKey(): String = resolvedWeatherApiKey()
 
     override val isConfigured: Boolean
         get() = resolvedWeatherApiKey().isNotEmpty()
@@ -873,29 +871,27 @@ class KmaService @Inject constructor(
             EditTextPreference(
                 titleId = R.string.settings_weather_source_kma_api_key,
                 summary = { c, content ->
-                    content.ifEmpty { c.getString(R.string.settings_source_default_value) }
+                    if (content.isEmpty()) {
+                        c.getString(R.string.settings_weather_source_kma_api_key_empty)
+                    } else {
+                        c.getString(
+                            R.string.settings_weather_source_kma_api_key_set,
+                            content.takeLast(4)
+                        )
+                    }
                 },
                 content = kmaApiKey,
-                placeholder = "공공데이터포털 인증키",
+                placeholder = "data.go.kr 일반 인증키 (Encoding/Decoding 모두 가능)",
                 onValueChanged = {
                     kmaApiKey = it
-                }
-            ),
-            EditTextPreference(
-                titleId = R.string.settings_weather_source_kma_air_quality_api_key,
-                summary = { c, content ->
-                    content.ifEmpty { c.getString(R.string.settings_weather_source_kma_air_quality_api_key_summary) }
-                },
-                content = airQualityApiKey,
-                placeholder = "비우면 위 인증키 사용",
-                onValueChanged = {
-                    airQualityApiKey = it
                 }
             )
         )
     }
 
     companion object {
+        const val SOURCE_ID = "kma"
+
         private const val BASE_URL = "https://apis.data.go.kr/"
         private val NUMBER_REGEX = Regex("-?\\d+(\\.\\d+)?")
     }

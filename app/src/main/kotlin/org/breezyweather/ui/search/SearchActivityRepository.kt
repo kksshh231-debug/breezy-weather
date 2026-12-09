@@ -108,7 +108,10 @@ class SearchActivityRepository @Inject internal constructor(
             "auto" -> location.applyDefaultPreset(mSourceManager)
             else -> {
                 val source = mSourceManager.getWeatherSource(defaultSource)
-                if (source == null) {
+                if (source == null ||
+                    !source.isFeatureSupportedForLocation(location, SourceFeature.FORECAST)
+                ) {
+                    // 기본 소스가 이 위치를 지원하지 않으면(예: 해외 위치 + 기상청) 자동으로 정한다
                     location.applyDefaultPreset(mSourceManager)
                 } else {
                     location.copy(
