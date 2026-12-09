@@ -79,7 +79,7 @@ class KmaBaseTimeTest {
         KmaBaseTimeCalculator.ultraSrtNcst(calendarOf(2026, 12, 10, 4, 44)) shouldBe listOf(
             KmaBaseTime("20261210", "0400"),
             KmaBaseTime("20261210", "0300"),
-            KmaBaseTime("20261210", "0200"),
+            KmaBaseTime("20261210", "0200")
         )
     }
 
@@ -94,7 +94,7 @@ class KmaBaseTimeTest {
         KmaBaseTimeCalculator.ultraSrtNcst(calendarOf(2026, 12, 10, 0, 3)) shouldBe listOf(
             KmaBaseTime("20261209", "2300"),
             KmaBaseTime("20261209", "2200"),
-            KmaBaseTime("20261209", "2100"),
+            KmaBaseTime("20261209", "2100")
         )
     }
 
@@ -104,7 +104,7 @@ class KmaBaseTimeTest {
             KmaBaseTime("20261210", "0330"),
             KmaBaseTime("20261210", "0230"),
             KmaBaseTime("20261210", "0400"),
-            KmaBaseTime("20261210", "0300"),
+            KmaBaseTime("20261210", "0300")
         )
     }
 
@@ -119,7 +119,7 @@ class KmaBaseTimeTest {
         KmaBaseTimeCalculator.vilageFcst(calendarOf(2026, 12, 10, 4, 44)) shouldBe listOf(
             KmaBaseTime("20261210", "0200"),
             KmaBaseTime("20261209", "2300"),
-            KmaBaseTime("20261209", "2000"),
+            KmaBaseTime("20261209", "2000")
         )
     }
 
@@ -137,7 +137,7 @@ class KmaBaseTimeTest {
         KmaBaseTimeCalculator.vilageFcst(calendarOf(2026, 12, 10, 0, 5)) shouldBe listOf(
             KmaBaseTime("20261209", "2300"),
             KmaBaseTime("20261209", "2000"),
-            KmaBaseTime("20261209", "1700"),
+            KmaBaseTime("20261209", "1700")
         )
     }
 }

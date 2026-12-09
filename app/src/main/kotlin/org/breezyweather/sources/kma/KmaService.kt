@@ -116,13 +116,13 @@ class KmaService @Inject constructor(
     override val supportedFeatures = mapOf(
         SourceFeature.FORECAST to weatherAttribution,
         SourceFeature.CURRENT to weatherAttribution,
-        SourceFeature.AIR_QUALITY to airQualityAttribution,
+        SourceFeature.AIR_QUALITY to airQualityAttribution
     )
 
     override val attributionLinks = mapOf(
         "기상청" to "https://www.kma.go.kr/",
         "에어코리아" to "https://www.airkorea.or.kr/",
-        "공공데이터포털" to "https://www.data.go.kr/",
+        "공공데이터포털" to "https://www.data.go.kr/"
     )
 
     private val mKmaApi: KmaApi by lazy {
@@ -172,9 +172,12 @@ class KmaService @Inject constructor(
         val wantsCurrent = SourceFeature.CURRENT in requestedFeatures
         val wantsAirQuality = SourceFeature.AIR_QUALITY in requestedFeatures
 
-        val ncst: Observable<List<KmaForecastItem>> = if (wantsForecast || wantsCurrent) {
+        val ncst: Observable<List<KmaForecastItem>> = if (wantsCurrent) {
             fetchForecast(
-                kmaApiKey, failedFeatures, SourceFeature.CURRENT, grid,
+                kmaApiKey,
+                failedFeatures,
+                SourceFeature.CURRENT,
+                grid,
                 KmaBaseTimeCalculator.ultraSrtNcst(now)
             ) { base ->
                 mKmaApi.getUltraSrtNcst(
@@ -194,7 +197,10 @@ class KmaService @Inject constructor(
 
         val ultraSrtFcst: Observable<List<KmaForecastItem>> = if (wantsForecast || wantsCurrent) {
             fetchForecast(
-                kmaApiKey, failedFeatures, SourceFeature.FORECAST, grid,
+                kmaApiKey,
+                failedFeatures,
+                SourceFeature.FORECAST,
+                grid,
                 KmaBaseTimeCalculator.ultraSrtFcst(now)
             ) { base ->
                 mKmaApi.getUltraSrtFcst(
@@ -214,7 +220,10 @@ class KmaService @Inject constructor(
 
         val vilageFcst: Observable<List<KmaForecastItem>> = if (wantsForecast) {
             fetchForecast(
-                kmaApiKey, failedFeatures, SourceFeature.FORECAST, grid,
+                kmaApiKey,
+                failedFeatures,
+                SourceFeature.FORECAST,
+                grid,
                 KmaBaseTimeCalculator.vilageFcst(now)
             ) { base ->
                 mKmaApi.getVilageFcst(
@@ -238,8 +247,7 @@ class KmaService @Inject constructor(
             Observable.just(AirResult())
         }
 
-        return Observable.zip(ncst, ultraSrtFcst, vilageFcst, airQuality) {
-                ncstItems, ultraItems, vilageItems, air ->
+        return Observable.zip(ncst, ultraSrtFcst, vilageFcst, airQuality) { ncstItems, ultraItems, vilageItems, air ->
             val hourlyForecast = if (wantsForecast) {
                 getHourlyForecast(location, vilageItems, ultraItems)
             } else {
@@ -259,7 +267,7 @@ class KmaService @Inject constructor(
                     null
                 },
                 airQuality = air.wrapper,
-                failedFeatures = failedFeatures,
+                failedFeatures = failedFeatures
             )
         }
     }
@@ -279,7 +287,7 @@ class KmaService @Inject constructor(
         return withBaseTimeFallback(
             candidates = bases,
             request = { base -> request(base).map { it.requireItems() } },
-            isEmpty = { it.isEmpty() },
+            isEmpty = { it.isEmpty() }
         ).onErrorResumeNext { error ->
             failedFeatures[feature] = error.toSourceException()
             Observable.just(emptyList())
@@ -330,7 +338,7 @@ class KmaService @Inject constructor(
                     temperature = it.temperature,
                     wind = it.wind,
                     relativeHumidity = it.relativeHumidity,
-                    cloudCover = it.cloudCover,
+                    cloudCover = it.cloudCover
                 )
             } ?: run {
                 failedFeatures[SourceFeature.CURRENT] = InvalidOrIncompleteDataException()
@@ -349,13 +357,13 @@ class KmaService @Inject constructor(
         return CurrentWrapper(
             weatherCode = weatherCode,
             temperature = TemperatureWrapper(
-                temperature = values["T1H"]?.toDoubleOrNull()?.celsius,
+                temperature = values["T1H"]?.toDoubleOrNull()?.celsius
             ),
             wind = Wind(
                 degree = values["VEC"]?.toDoubleOrNull(),
-                speed = values["WSD"]?.toDoubleOrNull()?.metersPerSecond,
+                speed = values["WSD"]?.toDoubleOrNull()?.metersPerSecond
             ),
-            relativeHumidity = values["REH"]?.toDoubleOrNull()?.percent,
+            relativeHumidity = values["REH"]?.toDoubleOrNull()?.percent
         )
     }
 
@@ -400,22 +408,22 @@ class KmaService @Inject constructor(
                     date = date,
                     weatherCode = weatherCodeFromPty(
                         values["PTY"]?.toIntOrNull(),
-                        values["SKY"]?.toIntOrNull(),
+                        values["SKY"]?.toIntOrNull()
                     ),
                     temperature = TemperatureWrapper(
-                        temperature = (values["T1H"] ?: values["TMP"])?.toDoubleOrNull()?.celsius,
+                        temperature = (values["T1H"] ?: values["TMP"])?.toDoubleOrNull()?.celsius
                     ),
                     precipitation = Precipitation(
-                        total = parsePrecipitation(values["RN1"] ?: values["PCP"])?.millimeters,
+                        total = parsePrecipitation(values["RN1"] ?: values["PCP"])?.millimeters
                     ),
                     precipitationProbability = PrecipitationProbability(
-                        total = values["POP"]?.toDoubleOrNull()?.percent,
+                        total = values["POP"]?.toDoubleOrNull()?.percent
                     ),
                     wind = Wind(
                         degree = values["VEC"]?.toDoubleOrNull(),
-                        speed = values["WSD"]?.toDoubleOrNull()?.metersPerSecond,
+                        speed = values["WSD"]?.toDoubleOrNull()?.metersPerSecond
                     ),
-                    relativeHumidity = values["REH"]?.toDoubleOrNull()?.percent,
+                    relativeHumidity = values["REH"]?.toDoubleOrNull()?.percent
                 )
             }
             .distinctBy { it.date }
@@ -462,14 +470,15 @@ class KmaService @Inject constructor(
                 nextDayHours.filter { localHour(it.date, timeZone) <= 5 }
 
             val minMax = dailyMinMax[dayKey]
-            val dayTemperature = minMax?.second ?: dayHours.mapNotNull { it.temperature?.temperature?.inCelsius }.maxOrNull()
+            val dayTemperature =
+                minMax?.second ?: dayHours.mapNotNull { it.temperature?.temperature?.inCelsius }.maxOrNull()
             val nightTemperature = minMax?.first
                 ?: nightHours.mapNotNull { it.temperature?.temperature?.inCelsius }.minOrNull()
 
             DailyWrapper(
                 date = midnight,
                 day = buildHalfDay(dayHours, dayTemperature),
-                night = buildHalfDay(nightHours, nightTemperature),
+                night = buildHalfDay(nightHours, nightTemperature)
             )
         }
     }
@@ -494,18 +503,18 @@ class KmaService @Inject constructor(
         return HalfDayWrapper(
             weatherCode = dominantWeatherCode(hours.mapNotNull { it.weatherCode }),
             temperature = TemperatureWrapper(
-                temperature = temperature?.celsius,
+                temperature = temperature?.celsius
             ),
             precipitation = Precipitation(
-                total = precipitationTotal?.millimeters,
+                total = precipitationTotal?.millimeters
             ),
             precipitationProbability = PrecipitationProbability(
-                total = precipitationProbability?.percent,
+                total = precipitationProbability?.percent
             ),
             wind = Wind(
                 degree = windDegree,
-                speed = windSpeed?.metersPerSecond,
-            ),
+                speed = windSpeed?.metersPerSecond
+            )
         )
     }
 
@@ -561,7 +570,7 @@ class KmaService @Inject constructor(
                 pageNo = 1,
                 stationName = station,
                 dataTerm = "DAILY",
-                ver = "1.3",
+                ver = "1.3"
             ).map { it.requireItems() }
         } else {
             Observable.just(emptyList())
@@ -578,7 +587,7 @@ class KmaService @Inject constructor(
                         numOfRows = 100,
                         pageNo = 1,
                         sidoName = sido,
-                        ver = "1.3",
+                        ver = "1.3"
                     ).map { response ->
                         val cityItems = response.requireItems()
                         val matched = cityItems.filter { it.stationName == station }
@@ -614,7 +623,7 @@ class KmaService @Inject constructor(
             cO = computePollutantInUgm3FromPpb(
                 molecularMass = 28.01,
                 concentrationInPpb = latest.coValue.toDoubleOrNull()
-            )?.milligramsPerCubicMeter,
+            )?.milligramsPerCubicMeter
         )
         if (!airQuality.isValid) return null
         return AirQualityWrapper(current = airQuality)
@@ -651,7 +660,7 @@ class KmaService @Inject constructor(
             returnType = "json",
             numOfRows = 200,
             pageNo = 1,
-            addr = sido,
+            addr = sido
         ).map { response ->
             pickNearestStation(location, response.requireItems())
         }.onErrorResumeNext {
@@ -661,7 +670,7 @@ class KmaService @Inject constructor(
                 numOfRows = 100,
                 pageNo = 1,
                 sidoName = sido,
-                ver = "1.3",
+                ver = "1.3"
             ).map { response ->
                 pickStationByName(location, response.requireItems())
             }
@@ -682,7 +691,10 @@ class KmaService @Inject constructor(
                     null
                 } else {
                     AirKoreaSido.distanceKm(
-                        location.latitude, location.longitude, latitude, longitude
+                        location.latitude,
+                        location.longitude,
+                        latitude,
+                        longitude
                     ) to station.stationName
                 }
             }
@@ -697,7 +709,11 @@ class KmaService @Inject constructor(
     ): String {
         if (items.isEmpty()) return ""
         val candidates = listOfNotNull(
-            location.admin3, location.admin2, location.district, location.admin4, location.city
+            location.admin3,
+            location.admin2,
+            location.district,
+            location.admin4,
+            location.city
         ).map { it.trim() }.filter { it.isNotEmpty() }
 
         items.firstOrNull { item ->
@@ -780,7 +796,9 @@ class KmaService @Inject constructor(
             substring(0, 4).toIntOrNull() ?: return this,
             (substring(4, 6).toIntOrNull() ?: 1) - 1,
             substring(6, 8).toIntOrNull() ?: 1,
-            0, 0, 0
+            0,
+            0,
+            0
         )
         calendar.add(Calendar.DAY_OF_MONTH, 1)
         return String.format(
@@ -873,7 +891,7 @@ class KmaService @Inject constructor(
                 onValueChanged = {
                     airQualityApiKey = it
                 }
-            ),
+            )
         )
     }
 
