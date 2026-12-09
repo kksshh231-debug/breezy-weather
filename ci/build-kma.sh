@@ -17,3 +17,17 @@ if command -v sdkmanager > /dev/null 2>&1; then
 fi
 
 ./gradlew testBasicDebugUnitTest assembleBasicDebug --no-daemon --stacktrace
+
+# ABI별로 쪼개진 APK가 5개(합계 190MB)라 아티팩트가 너무 크다.
+# 휴대폰(arm64-v8a)용 한 개만 남기고 나머지는 지운다.
+APK_DIR=app/build/outputs/apk/basic/debug
+KEEP=$(ls "$APK_DIR"/*arm64-v8a*.apk 2> /dev/null | head -1 || true)
+if [ -z "$KEEP" ]; then
+  KEEP=$(ls "$APK_DIR"/*universal*.apk 2> /dev/null | head -1 || true)
+fi
+if [ -n "$KEEP" ]; then
+  for apk in "$APK_DIR"/*.apk; do
+    if [ "$apk" != "$KEEP" ]; then rm -f "$apk"; fi
+  done
+fi
+ls -l "$APK_DIR"
