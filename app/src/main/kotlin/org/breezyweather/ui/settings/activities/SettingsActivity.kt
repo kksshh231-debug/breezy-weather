@@ -32,7 +32,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import breezyweather.data.location.LocationRepository
 import breezyweather.domain.location.model.Location
-import breezyweather.domain.location.model.applyDefaultPreset
 import breezyweather.domain.source.SourceFeature
 import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
@@ -46,6 +45,7 @@ import org.breezyweather.common.source.ConfigurableSource
 import org.breezyweather.common.source.KoreaSources
 import org.breezyweather.common.utils.helpers.IntentHelper
 import org.breezyweather.common.utils.helpers.PermissionHelper
+import org.breezyweather.domain.location.model.applyDefaultPreset
 import org.breezyweather.domain.settings.SettingsChangedMessage
 import org.breezyweather.domain.settings.SettingsManager
 import org.breezyweather.sources.RefreshHelper
