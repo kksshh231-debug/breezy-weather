@@ -16,7 +16,6 @@
 
 package org.breezyweather.sources.kma
 
-import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -25,7 +24,6 @@ import org.breezyweather.sources.kma.json.AirStationResponse
 import org.breezyweather.sources.kma.json.KmaForecastResponse
 import org.breezyweather.sources.kma.json.requireItems
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 
 class KmaJsonTest {
 
@@ -47,7 +45,7 @@ class KmaJsonTest {
         """.trimIndent()
 
         val items = json.decodeFromString(KmaForecastResponse.serializer(), body).requireItems()
-        items shouldHaveSize 2
+        items.size shouldBe 2
         items[0].category shouldBe "TMP"
         items[0].fcstValue shouldBe "1"
         items[1].category shouldBe "PTY"
@@ -61,7 +59,7 @@ class KmaJsonTest {
         """.trimIndent()
 
         val items = json.decodeFromString(KmaForecastResponse.serializer(), body).requireItems()
-        items shouldHaveSize 1
+        items.size shouldBe 1
         items[0].fcstValue shouldBe "3.1"
     }
 
@@ -70,12 +68,12 @@ class KmaJsonTest {
         val noData = """
             {"response":{"header":{"resultCode":"03","resultMsg":"NO_DATA"},"body":{"items":""}}}
         """.trimIndent()
-        json.decodeFromString(KmaForecastResponse.serializer(), noData).requireItems() shouldHaveSize 0
+        json.decodeFromString(KmaForecastResponse.serializer(), noData).requireItems().size shouldBe 0
 
         val emptyItems = """
             {"response":{"header":{"resultCode":"00","resultMsg":"NORMAL_SERVICE"},"body":{"items":""}}}
         """.trimIndent()
-        json.decodeFromString(KmaForecastResponse.serializer(), emptyItems).requireItems() shouldHaveSize 0
+        json.decodeFromString(KmaForecastResponse.serializer(), emptyItems).requireItems().size shouldBe 0
     }
 
     @Test
@@ -87,10 +85,13 @@ class KmaJsonTest {
               "returnReasonCode":"30"}}}
         """.trimIndent()
 
-        val exception = assertThrows<SerializationException> {
+        var message: String? = null
+        try {
             json.decodeFromString(KmaForecastResponse.serializer(), error).requireItems()
+        } catch (e: SerializationException) {
+            message = e.message
         }
-        exception.message shouldBe "등록되지 않은 서비스키"
+        message shouldBe "등록되지 않은 서비스키"
     }
 
     @Test
@@ -104,7 +105,7 @@ class KmaJsonTest {
         """.trimIndent()
 
         val items = json.decodeFromString(KmaForecastResponse.serializer(), body).requireItems()
-        items shouldHaveSize 2
+        items.size shouldBe 2
         items[0].category shouldBe "T1H"
         items[0].fcstValue shouldBe ""
         items[0].obsrValue shouldBe "3.1"
@@ -124,7 +125,7 @@ class KmaJsonTest {
         """.trimIndent()
 
         val items = json.decodeFromString(AirQualityResponse.serializer(), body).requireItems()
-        items shouldHaveSize 2
+        items.size shouldBe 2
         items[1].stationName shouldBe "치평동"
         items[1].pm25Value shouldBe "25"
         items[1].pm10Value shouldBe "-"
@@ -142,7 +143,7 @@ class KmaJsonTest {
         """.trimIndent()
 
         val items = json.decodeFromString(AirStationResponse.serializer(), body).requireItems()
-        items shouldHaveSize 1
+        items.size shouldBe 1
         items[0].stationName shouldBe "치평동"
         items[0].dmX shouldBe "35.149"
         items[0].dmY shouldBe "126.842"
