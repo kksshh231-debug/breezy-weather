@@ -1,0 +1,70 @@
+# Breezy Weather + 기상청(KMA) · 에어코리아 커스텀 빌드
+
+[![Build KMA APK](https://github.com/kksshh231-debug/breezy-weather/actions/workflows/build-kma.yml/badge.svg)](https://github.com/kksshh231-debug/breezy-weather/actions/workflows/build-kma.yml)
+
+이 저장소는 [Breezy Weather](https://github.com/breezy-weather/breezy-weather)(LGPL-3.0)를 개조해
+**대한민국 기상청 공식 API**와 **한국환경공단 에어코리아 대기질 API**를 앱에 직접 붙인 포크입니다.
+공식 앱에는 한국 소스가 없어 Open-Meteo 같은 해외 중계 데이터를 쓰지만, 이 빌드는 기상청 원자료를 그대로 받아옵니다.
+
+## 추가된 것
+
+- **날씨 소스 "기상청 (대한민국)"** (`id = kma`)
+  - 현재 날씨: 초단기실황 `getUltraSrtNcst` (기온·습도·1시간 강수량·풍향·풍속)
+  - 시간별 예보: 단기예보 `getVilageFcst`(3일, 1시간 간격) + 앞 6시간은 초단기예보 `getUltraSrtFcst`로 보정
+  - 일별 예보: 단기예보를 하루로 묶어 낮/밤 반나절, 최저·최고기온(TMN/TMX), 강수확률·강수량·바람 구성
+  - 위경도 → 기상청 격자(nx, ny) 변환: Lambert Conformal Conic 투영(기상청 활용가이드 공식)
+    * 검증값: 서울시청 (60, 127), 부산 (98, 76), 대전 (67, 100), 광주 서구 금호동 (58, 74)
+  - 발표 시각 규칙: 초단기실황 매시 10분 / 초단기예보 매시 45분 / 단기예보 02·05·08·11·14·17·20·23시 +10분
+    * 발표 직후 서버가 아직 자료를 만들지 못한 경우(빈 응답) 이전 발표 시각으로 자동 재시도
+- **대기질 소스** (같은 "기상청 (대한민국)" 소스 안에서 지원)
+  - 측정소별 실시간 `getMsrstnAcctoRltmMesureDnsty` → PM10, PM2.5, O₃, NO₂, CO, SO₂
+  - 측정소를 모르면 시·도별 실시간 `getCtprvnRltmMesureDnsty`로 대체
+  - 에어코리아는 SO₂·NO₂·O₃·CO를 ppm으로 주므로 µg/m³(CO는 mg/m³)로 환산해 표시
+  - 가장 가까운 측정소: 「에어코리아_측정소정보」 `getMsrstnList`의 WGS84 좌표로 거리 계산
+    (이 서비스를 신청하지 않았으면 시·도 목록에서 이름으로 추정)
+- **API 키 설정 UI**: 설정 → 날씨 소스 → 기상청 (대한민국)
+  - 공공데이터포털 인증키를 넣으면 되고, **Encoding 키와 Decoding 키 모두** 동작합니다
+    (인코딩된 키는 내부에서 한 번 디코딩해 이중 인코딩을 막습니다)
+  - 에어코리아 키는 비워 두면 위 인증키를 그대로 사용합니다(공공데이터포털은 계정당 인증키 1개)
+
+## 준비물 (공공데이터포털 활용신청)
+
+| 서비스 | 용도 | 필수 |
+| --- | --- | --- |
+| 기상청_단기예보 조회서비스 | 현재·시간별·일별 예보 | 필수 |
+| 한국환경공단_에어코리아_대기오염정보 | 대기질(PM10·PM2.5·O₃·NO₂·CO·SO₂) | 대기질을 쓸 때 |
+| 한국환경공단_에어코리아_측정소정보 | 가장 정확한 측정소 자동 선택 | 선택(권장) |
+
+세 서비스 모두 무료·자동승인이고, 한 계정에서 받은 **일반 인증키 하나**를 셋 다에 쓸 수 있습니다.
+
+## 설치
+
+- 릴리스 페이지의 APK(universal)를 내려받아 설치합니다.
+- 패키지 이름은 `org.breezyweather.debug` (디버그 서명)라서 **정식 Breezy Weather와 동시에 설치**됩니다.
+  공식 앱 위에 덮어쓰이지 않으므로 안심하고 비교해 보세요.
+- 정식 앱의 설정·위치는 자동으로 넘어오지 않습니다(패키지가 다름).
+
+## 빌드
+
+GitHub Actions(`.github/workflows/build-kma.yml`)가 push·태그·수동 실행에서
+`testBasicDebugUnitTest`와 `assembleBasicDebug`를 돌리고 APK를 아티팩트/릴리스에 올립니다.
+
+로컬 빌드:
+
+```bash
+./gradlew :app:testBasicDebugUnitTest :app:assembleBasicDebug
+```
+
+> 메모리가 작은 환경(4GB 이하)에서는 `gradle.properties`의 `org.gradle.jvmargs`를 낮춰야 합니다.
+
+## 테스트
+
+`app/src/test/kotlin/org/breezyweather/sources/kma/`
+
+- `KmaBaseTimeTest`: 초단기실황/초단기예보/단기예보 발표 시각 후보 계산(자정 경계 포함)
+- `KmaJsonTest`: 공공데이터포털 JSON 파싱(배열·단일 객체·빈 값·오류 응답·숫자형 값)
+- `KmaGridTest`, `AirKoreaSidoTest`: 격자 변환, 시·도 판별
+
+## 라이선스
+
+원본과 같은 LGPL-3.0을 따릅니다(`LICENSE`). 수정한 파일은 `org.breezyweather.sources.kma` 패키지에 있습니다.

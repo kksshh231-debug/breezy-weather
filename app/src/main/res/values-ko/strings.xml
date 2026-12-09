@@ -681,6 +681,8 @@
     <string name="settings_source_api_key">API 키</string>
     <string name="settings_source_instance">서버</string>
     <string name="settings_source_instance_invalid">/로 끝나는 https URL이어야 합니다</string>
+    <string name="settings_weather_source_kma_air_quality_api_key">에어코리아 API 키 (선택)</string>
+    <string name="settings_weather_source_kma_air_quality_api_key_summary">비우면 위의 기상청 인증키를 함께 사용합니다</string>
     <string name="settings_weather_source_open_meteo_instance_forecast">예보 서버</string>
     <string name="settings_weather_source_open_meteo_instance_air_quality">대기질 서버</string>
     <string name="settings_weather_source_open_meteo_weather_models">날씨 모델</string>

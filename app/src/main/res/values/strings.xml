@@ -732,6 +732,9 @@
     <string name="settings_weather_source_met_office_api_key" translatable="false">@string/settings_source_api_key</string>
     <string name="settings_weather_source_aemet_api_key" translatable="false">@string/settings_source_api_key</string>
     <string name="settings_weather_source_infoplaza_api_key" translatable="false">@string/settings_source_api_key</string>
+    <string name="settings_weather_source_kma_api_key" translatable="false">@string/settings_source_api_key</string>
+    <string name="settings_weather_source_kma_air_quality_api_key">AirKorea API key (optional)</string>
+    <string name="settings_weather_source_kma_air_quality_api_key_summary">Leave empty to use the key above</string>
     <!-- Synonym of instance: Server -->
     <string name="settings_source_instance">Instance</string>
     <string name="settings_source_instance_invalid">Must be an https URL ending with a /</string>

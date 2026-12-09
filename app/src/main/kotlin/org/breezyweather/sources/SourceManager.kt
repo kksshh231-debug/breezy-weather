@@ -95,6 +95,7 @@ import org.breezyweather.sources.infoplaza.InfoplazaService
 import org.breezyweather.sources.ipma.IpmaService
 import org.breezyweather.sources.ipsb.IpSbLocationService
 import org.breezyweather.sources.jma.JmaService
+import org.breezyweather.sources.kma.KmaService
 import org.breezyweather.sources.knmi.KnmiService
 import org.breezyweather.sources.lhmt.LhmtService
 import org.breezyweather.sources.lvgmc.LvgmcService
@@ -172,6 +173,7 @@ class SourceManager @Inject constructor(
     ipmaService: IpmaService,
     ipSbService: IpSbLocationService,
     jmaService: JmaService,
+    kmaService: KmaService,
     knmiService: KnmiService,
     lhmtService: LhmtService,
     lvgmcService: LvgmcService,
@@ -276,6 +278,7 @@ class SourceManager @Inject constructor(
         inmgbService,
         ipmaService,
         jmaService,
+        kmaService,
         knmiService,
         lhmtService,
         lvgmcService,
