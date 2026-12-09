@@ -50,6 +50,21 @@ configure<ApplicationExtension> {
         }
     }
 
+    signingConfigs {
+        // CI 러너는 매번 새 ~/.android/debug.keystore를 만들어 서명이 달라진다.
+        // 그러면 새 APK를 기존 앱 위에 설치할 수 없으므로, 저장소에 둔 고정 키로 서명한다.
+        getByName("debug") {
+            val kmaDebugKeystore = rootProject.file("ci/kma-debug.keystore")
+            if (kmaDebugKeystore.exists()) {
+                storeFile = kmaDebugKeystore
+                storeType = "PKCS12"
+                storePassword = "kmadebug"
+                keyAlias = "kmadebug"
+                keyPassword = "kmadebug"
+            }
+        }
+    }
+
     buildTypes {
         named("debug") {
             applicationIdSuffix = ".debug"
