@@ -296,6 +296,16 @@ fun LocationPreference(
 }
 
 /**
+ * 대한민국 위치에서 소스 목록을 기상청(+폴백)으로 줄일 기능들.
+ * (꽃가루·특보처럼 기상청이 다루지 않는 항목은 원래 목록을 그대로 둔다)
+ */
+private val KOREA_FILTERED_FEATURES = setOf(
+    SourceFeature.FORECAST,
+    SourceFeature.CURRENT,
+    SourceFeature.AIR_QUALITY
+)
+
+/**
  * In the filter condition, we always take the current source, even if no longer compatible
  * That way, we can show it later as "unavailable" if no longer compatible instead of not having it in the list
  */
@@ -329,8 +339,12 @@ internal fun getCompatibleSources(
     }
 
     return sourceManager.getSupportedFeatureSources(feature, location, selectedSource)
-        // 대한민국 위치에서는 기상청(+최소 폴백)만 보여 주고, 해외·타국 소스는 숨긴다
-        .filter { KoreaSources.isVisible(it.id, location.countryCode) }
+        // 대한민국 위치의 날씨·현재·대기질 목록은 기상청(+최소 폴백)만 보여 준다
+        // (꽃가루·특보처럼 기상청이 다루지 않는 항목은 원래 목록을 그대로 둔다)
+        .filter {
+            feature !in KOREA_FILTERED_FEATURES ||
+                KoreaSources.isVisible(it.id, location.countryCode)
+        }
         .groupBy { it.getGroup(location, feature) }
         .toSortedMap(groupComparator)
         .mapValues { m ->
