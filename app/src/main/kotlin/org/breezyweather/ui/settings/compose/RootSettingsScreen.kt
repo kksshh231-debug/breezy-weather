@@ -16,9 +16,16 @@
 
 package org.breezyweather.ui.settings.compose
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +33,8 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import org.breezyweather.R
 import org.breezyweather.common.extensions.plus
+import org.breezyweather.common.source.KoreaSources
+import org.breezyweather.domain.settings.SourceConfigStore
 import org.breezyweather.ui.common.widgets.Material3Scaffold
 import org.breezyweather.ui.common.widgets.generateCollapsedScrollBehavior
 import org.breezyweather.ui.common.widgets.insets.FitStatusBarTopAppBar
@@ -44,7 +53,25 @@ fun RootSettingsView(
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = generateCollapsedScrollBehavior()
-    val isKmaConfigured = kmaApiKeyRegistered()
+    val context = LocalContext.current
+    val currentIsKmaRegistered by rememberUpdatedState(kmaApiKeyRegistered)
+    var isKmaConfigured by remember { mutableStateOf(kmaApiKeyRegistered()) }
+    DisposableEffect(context) {
+        // 인증키를 넣고 이 화면으로 돌아왔을 때 상태가 그대로 남지 않도록,
+        // 기상청 소스 설정 저장소가 바뀌면 다시 읽는다.
+        val preferences = context.getSharedPreferences(
+            SourceConfigStore.preferencesName(KoreaSources.KMA_ID),
+            Context.MODE_PRIVATE
+        )
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            isKmaConfigured = currentIsKmaRegistered()
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        isKmaConfigured = currentIsKmaRegistered()
+        onDispose {
+            preferences.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
 
     Material3Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -135,16 +162,6 @@ fun RootSettingsView(
                         stringResource(R.string.settings_weather_sources_summary)
                     } else {
                         stringResource(R.string.settings_kma_api_key_card_summary)
-                    },
-                    surface = if (isKmaConfigured) {
-                        MaterialTheme.colorScheme.surface
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    },
-                    onSurface = if (isKmaConfigured) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSecondaryContainer
                     },
                     isLast = true
                 ) {

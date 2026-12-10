@@ -112,6 +112,14 @@ fun PreferenceViewWithCard(
     isLast: Boolean = false,
     onClick: () -> Unit,
 ) {
+    // 카드에 기본 surface와 다른 배경색(예: secondaryContainer 강조)을 주는 경우,
+    // 안쪽 ListItem이 자기 기본 배경(surface)을 그대로 칠하면 위아래 8dp 띠와
+    // 아래 모서리가 2겹으로 어긋나 보인다. 그런 때는 안쪽 배경을 비워 카드 색만 보이게 한다.
+    val cardColors = if (surface == MaterialTheme.colorScheme.surface) {
+        colors
+    } else {
+        ListItemDefaults.colors(containerColor = Color.Transparent)
+    }
     Material3ExpressiveCardListItem(
         elevation = if (enabled) defaultCardListItemElevation else 0.dp,
         surface = surface,
@@ -126,7 +134,7 @@ fun PreferenceViewWithCard(
             iconId = iconId,
             enabled = enabled,
             card = true,
-            colors = colors,
+            colors = cardColors,
             onClose = onClose,
             onClick = onClick
         )

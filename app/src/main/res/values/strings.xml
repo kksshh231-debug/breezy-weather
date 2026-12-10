@@ -745,7 +745,7 @@
     <string name="settings_weather_sources_show_all">Other countries and sources</string>
     <string name="settings_weather_sources_show_all_off">Hidden — tap to show</string>
     <string name="settings_weather_sources_show_all_on">Showing all sources — tap to hide</string>
-    <string name="settings_kma_api_key_card_summary">One shared key from data.go.kr makes the forecast and air quality come from KMA and AirKorea.</string>
+    <string name="settings_kma_api_key_card_summary">One shared key from data.go.kr makes the forecast, air quality and weather alerts come from KMA and AirKorea.</string>
     <!-- Synonym of instance: Server -->
     <string name="settings_source_instance">Instance</string>
     <string name="settings_source_instance_invalid">Must be an https URL ending with a /</string>

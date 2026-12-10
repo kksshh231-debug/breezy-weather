@@ -21,4 +21,14 @@ import android.content.Context
 class SourceConfigStore(
     context: Context,
     sourceId: String,
-) : ConfigStore(context, "source_" + sourceId + "_preferences")
+) : ConfigStore(context, preferencesName(sourceId)) {
+
+    companion object {
+
+        /**
+         * 소스 설정이 저장되는 SharedPreferences 이름. 저장소를 직접 열어
+         * 변경을 지켜보는 화면(RootSettingsScreen)과 이름이 어긋나지 않게 한 곳에서 만든다.
+         */
+        fun preferencesName(sourceId: String) = "source_" + sourceId + "_preferences"
+    }
+}

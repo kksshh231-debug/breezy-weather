@@ -694,7 +694,7 @@
     <string name="settings_weather_sources_show_all">다른 나라·기타 소스</string>
     <string name="settings_weather_sources_show_all_off">숨겨져 있습니다 — 눌러서 펼치기</string>
     <string name="settings_weather_sources_show_all_on">모두 표시 중 — 눌러서 숨기기</string>
-    <string name="settings_kma_api_key_card_summary">data.go.kr에서 받은 공용 인증키 1개면 예보·대기질이 기상청·에어코리아로 동작합니다.</string>
+    <string name="settings_kma_api_key_card_summary">data.go.kr에서 받은 공용 인증키 1개면 예보·대기질·기상특보가 기상청·에어코리아로 동작합니다.</string>
     <string name="settings_weather_source_open_meteo_instance_forecast">예보 서버</string>
     <string name="settings_weather_source_open_meteo_instance_air_quality">대기질 서버</string>
     <string name="settings_weather_source_open_meteo_weather_models">날씨 모델</string>
