@@ -36,7 +36,7 @@ internal enum class KmaPlaceLevel {
     CITY,
     COUNTY,
     DISTRICT,
-    SUB_DISTRICT
+    SUB_DISTRICT,
 }
 
 /**
@@ -51,7 +51,7 @@ internal data class KmaPlace(
     val province: String,
     val city: String?,
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
 )
 
 /**
@@ -380,7 +380,14 @@ internal object KmaLocations {
     /** `태백시` → `태백`, `경기도` → `경기`, `서울특별시` → `서울`처럼 접미사를 떼어 낸다. */
     private fun shortName(name: String): String {
         val suffixes = listOf(
-            "특별자치시", "특별자치도", "특별시", "광역시", "시", "군", "구", "도"
+            "특별자치시",
+            "특별자치도",
+            "특별시",
+            "광역시",
+            "시",
+            "군",
+            "구",
+            "도",
         )
         suffixes.forEach { suffix ->
             if (name.length > suffix.length && name.endsWith(suffix)) {
@@ -396,7 +403,7 @@ internal object KmaLocations {
         val short: String,
         val provinces: List<String>,
         val cities: List<String>,
-        val order: Int
+        val order: Int,
     )
 
     private val entries: List<Entry> = places.mapIndexed { index, place ->
@@ -429,7 +436,7 @@ internal object KmaLocations {
         if (keyword.isEmpty()) return emptyList()
 
         return entries
-            .mapNotNull { entry -> score(entry, keyword)?.let { score -> entry to score } }
+            .mapNotNull { entry -> score(entry, keyword)?.let { value -> entry to value } }
             .sortedWith(
                 compareByDescending<Pair<Entry, Int>> { it.second }
                     .thenBy { it.first.place.level.ordinal }

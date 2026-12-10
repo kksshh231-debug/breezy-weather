@@ -82,7 +82,13 @@ class KmaLocationsTest {
         districts.size shouldBe 7
         districts.first().province shouldBe "서울특별시"
         districts.map { it.province }.toSet() shouldBe setOf(
-            "서울특별시", "부산광역시", "대구광역시", "인천광역시", "대전광역시", "울산광역시", "전남광주통합특별시"
+            "서울특별시",
+            "부산광역시",
+            "대구광역시",
+            "인천광역시",
+            "대전광역시",
+            "울산광역시",
+            "전남광주통합특별시"
         )
     }
 
