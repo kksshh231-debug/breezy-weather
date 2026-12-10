@@ -79,16 +79,15 @@ class KmaLocationsTest {
     fun returnsEveryDistrictOfTheSameNameStartingWithSeoul() {
         val results = KmaLocations.search("중구")
         val districts = results.filter { it.name == "중구" }
-        districts.size shouldBe 7
+        // 인천 중구는 2026년 제물포구·영종구·서해구로 나뉘었고, 광주에는 중구가 없다
+        districts.size shouldBe 5
         districts.first().province shouldBe "서울특별시"
         districts.map { it.province }.toSet() shouldBe setOf(
             "서울특별시",
             "부산광역시",
             "대구광역시",
-            "인천광역시",
             "대전광역시",
-            "울산광역시",
-            "전남광주통합특별시"
+            "울산광역시"
         )
     }
 
