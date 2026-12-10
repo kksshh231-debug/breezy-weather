@@ -43,3 +43,7 @@ bin/
 /currentPosition.properties
 /captures
 /local.properties
+
+### JVM crash logs (local build)
+hs_err_pid*.log
+replay_pid*.log
