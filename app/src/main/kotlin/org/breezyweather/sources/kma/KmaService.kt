@@ -256,7 +256,7 @@ class KmaService @Inject constructor(
 
             WeatherWrapper(
                 current = if (wantsCurrent) {
-                    getCurrent(location, now, ncstItems, hourlyForecast, failedFeatures)
+                    getCurrent(location, now, ncstItems, hourlyForecast, ultraItems, failedFeatures)
                 } else {
                     null
                 },
@@ -324,6 +324,7 @@ class KmaService @Inject constructor(
         now: Calendar,
         ncstItems: List<KmaForecastItem>,
         hourlyForecast: List<HourlyWrapper>?,
+        ultraSrtFcstItems: List<KmaForecastItem>,
         failedFeatures: MutableMap<SourceFeature, Throwable>,
     ): CurrentWrapper? {
         val nearestHourly = hourlyForecast?.minByOrNull {
@@ -331,28 +332,35 @@ class KmaService @Inject constructor(
         }
 
         if (ncstItems.isEmpty()) {
-            // 실황이 없으면 가장 가까운 시간별 예보 값으로 대신한다
-            return nearestHourly?.let {
-                CurrentWrapper(
-                    weatherCode = it.weatherCode,
-                    temperature = it.temperature,
-                    wind = it.wind,
-                    relativeHumidity = it.relativeHumidity,
-                    cloudCover = it.cloudCover
-                )
-            } ?: run {
+            // 실황이 없으면 시간별 예보, 그것도 없으면 초단기예보의 SKY/PTY로 대신한다
+            val fallbackCode = resolveCurrentWeatherCode(
+                ncstPty = null,
+                hourlyWeatherCode = nearestHourly?.weatherCode,
+                ultraSrtFcstItems = ultraSrtFcstItems,
+                timeZone = location.timeZone,
+                nowMillis = now.timeInMillis
+            )
+            if (nearestHourly == null && fallbackCode == null) {
                 failedFeatures[SourceFeature.CURRENT] = InvalidOrIncompleteDataException()
-                null
+                return null
             }
+            return CurrentWrapper(
+                weatherCode = fallbackCode,
+                temperature = nearestHourly?.temperature,
+                wind = nearestHourly?.wind,
+                relativeHumidity = nearestHourly?.relativeHumidity,
+                cloudCover = nearestHourly?.cloudCover
+            )
         }
 
         val values = ncstItems.associate { it.category to it.value }
-        val pty = values["PTY"]?.toIntOrNull()
-        val sky = nearestHourly?.weatherCode
-        val weatherCode = when {
-            pty != null && pty != 0 -> weatherCodeFromPty(pty, null)
-            else -> sky
-        }
+        val weatherCode = resolveCurrentWeatherCode(
+            ncstPty = values["PTY"]?.toIntOrNull(),
+            hourlyWeatherCode = nearestHourly?.weatherCode,
+            ultraSrtFcstItems = ultraSrtFcstItems,
+            timeZone = location.timeZone,
+            nowMillis = now.timeInMillis
+        )
 
         return CurrentWrapper(
             weatherCode = weatherCode,
@@ -742,34 +750,9 @@ class KmaService @Inject constructor(
         return NUMBER_REGEX.find(text)?.value?.toDoubleOrNull() ?: 0.05
     }
 
-    private fun weatherCodeFromPty(pty: Int?, sky: Int?): WeatherCode? {
-        when (pty) {
-            1, 4, 5 -> return WeatherCode.RAIN
-            2, 6 -> return WeatherCode.SLEET
-            3, 7 -> return WeatherCode.SNOW
-        }
-        return when (sky) {
-            1 -> WeatherCode.CLEAR
-            3 -> WeatherCode.PARTLY_CLOUDY
-            4 -> WeatherCode.CLOUDY
-            else -> null
-        }
-    }
+    private fun weatherCodeFromPty(pty: Int?, sky: Int?): WeatherCode? = kmaWeatherCode(pty, sky)
 
-    private fun dateFrom(date: String, time: String, timeZone: TimeZone): Date? {
-        if (date.length < 8) return null
-        val year = date.substring(0, 4).toIntOrNull() ?: return null
-        val month = date.substring(4, 6).toIntOrNull() ?: return null
-        val day = date.substring(6, 8).toIntOrNull() ?: return null
-        val paddedTime = time.padEnd(4, '0')
-        val hour = paddedTime.substring(0, 2).toIntOrNull() ?: 0
-        val minute = paddedTime.substring(2, 4).toIntOrNull() ?: 0
-
-        val calendar = Calendar.getInstance(timeZone)
-        calendar.clear()
-        calendar.set(year, month - 1, day, hour, minute, 0)
-        return calendar.time
-    }
+    private fun dateFrom(date: String, time: String, timeZone: TimeZone): Date? = kmaDate(date, time, timeZone)
 
     private fun dateKey(date: Date, timeZone: TimeZone): String {
         val calendar = Calendar.getInstance(timeZone)
@@ -829,31 +812,22 @@ class KmaService @Inject constructor(
 
     private var kmaApiKey: String
         set(value) {
-            config.edit().putString("kmaApiKey", value).apply()
+            // 붙여넣기로 섞여 들어간 공백·줄바꿈은 저장하기 전에 지운다
+            config.edit().putString("kmaApiKey", normalizeKmaApiKey(value)).apply()
             // 예전 버전에서 따로 넣어 둔 에어코리아 키가 공용 키를 가리지 않도록 지운다
             if (config.getString("airQualityApiKey", null) != null) {
                 config.edit().remove("airQualityApiKey").apply()
             }
         }
-        get() = config.getString("kmaApiKey", null) ?: ""
+        // 예전 버전이 공백이 섞인 키를 저장해 두었어도 읽는 시점에 다시 정리한다
+        get() = normalizeKmaApiKey(config.getString("kmaApiKey", null) ?: "")
 
     /**
      * 공공데이터포털 인증키는 「Encoding」과 「Decoding」 두 가지 형태로 보여 준다.
      * Retrofit이 쿼리를 다시 인코딩하므로, 인코딩된 키를 그대로 쓰면 %가 %25로 이중 인코딩되어
      * 인증에 실패한다. 따라서 %가 들어 있으면 한 번 디코딩한 원본 키로 되돌려 쓴다.
      */
-    private fun normalizeApiKey(raw: String): String {
-        val trimmed = raw.trim()
-        if (trimmed.isEmpty() || !trimmed.contains('%')) return trimmed
-        return try {
-            val decoded = URLDecoder.decode(trimmed, "UTF-8")
-            if (decoded.contains(' ')) trimmed else decoded
-        } catch (e: IllegalArgumentException) {
-            trimmed
-        }
-    }
-
-    private fun resolvedWeatherApiKey(): String = normalizeApiKey(kmaApiKey)
+    private fun resolvedWeatherApiKey(): String = normalizeKmaApiKey(kmaApiKey)
 
     /**
      * 공공데이터포털 인증키는 계정당 하나이므로, 기상청과 에어코리아가 같은 키를 쓴다.
@@ -895,4 +869,101 @@ class KmaService @Inject constructor(
         private const val BASE_URL = "https://apis.data.go.kr/"
         private val NUMBER_REGEX = Regex("-?\\d+(\\.\\d+)?")
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* 인증키·날씨 코드 도우미 (Context 없이 동작해 단위 테스트로 검증한다) */
+/* ------------------------------------------------------------------ */
+
+private val KMA_API_KEY_WHITESPACE = Regex("\\s+")
+
+/**
+ * 공공데이터포털 인증키에서 붙여넣기로 섞여 들어간 공백·줄바꿈·탭을 모두 제거한다.
+ *
+ * 기상청·에어코리아가 같이 쓰는 공용 인증키는 길어서 복사·붙여넣기 과정에 줄바꿈이 끼기 쉽고,
+ * 그대로 저장하면 인증에 실패한다(SERVICE_KEY_IS_NOT_REGISTERED_ERROR).
+ *
+ * 공공데이터포털은 「Encoding」과 「Decoding」 두 형태로 키를 보여 준다. Retrofit이 쿼리를 다시
+ * 인코딩하므로 인코딩된 키를 그대로 쓰면 %가 %25로 이중 인코딩되어 인증에 실패한다. 그래서 %가 들어
+ * 있으면 한 번 디코딩해 원본 키로 되돌리고, URLDecoder가 '+'를 공백으로 바꾸는 것은 다시 '+'로 되돌린다.
+ */
+internal fun normalizeKmaApiKey(raw: String): String {
+    val compact = raw.replace(KMA_API_KEY_WHITESPACE, "")
+    if (compact.isEmpty() || !compact.contains('%')) return compact
+    return try {
+        URLDecoder.decode(compact, "UTF-8").replace(' ', '+')
+    } catch (e: IllegalArgumentException) {
+        // % 뒤가 올바른 16진수가 아니면 인코딩되지 않은 키로 보고 그대로 쓴다
+        compact
+    }
+}
+
+/** PTY(강수형태)와 SKY(하늘상태)를 앱의 날씨 코드로 바꾼다. */
+internal fun kmaWeatherCode(pty: Int?, sky: Int?): WeatherCode? {
+    when (pty) {
+        1, 4, 5 -> return WeatherCode.RAIN
+        2, 6 -> return WeatherCode.SLEET
+        3, 7 -> return WeatherCode.SNOW
+    }
+    return when (sky) {
+        1 -> WeatherCode.CLEAR
+        3 -> WeatherCode.PARTLY_CLOUDY
+        4 -> WeatherCode.CLOUDY
+        else -> null
+    }
+}
+
+/** 기상청 예보의 날짜(yyyyMMdd)·시각(HHmm)을 지정한 시간대의 시각으로 바꾼다. */
+internal fun kmaDate(date: String, time: String, timeZone: TimeZone): Date? {
+    if (date.length < 8) return null
+    val year = date.substring(0, 4).toIntOrNull() ?: return null
+    val month = date.substring(4, 6).toIntOrNull() ?: return null
+    val day = date.substring(6, 8).toIntOrNull() ?: return null
+    val paddedTime = time.padEnd(4, '0')
+    val hour = paddedTime.substring(0, 2).toIntOrNull() ?: 0
+    val minute = paddedTime.substring(2, 4).toIntOrNull() ?: 0
+
+    val calendar = Calendar.getInstance(timeZone)
+    calendar.clear()
+    calendar.set(year, month - 1, day, hour, minute, 0)
+    return calendar.time
+}
+
+/**
+ * 초단기예보(getUltraSrtFcst) 항목에서 지금과 가장 가까운 시각의 PTY·SKY로 날씨 코드를 만든다.
+ * 비가 오지 않는 날(PTY=0)에도 SKY(맑음·구름)를 읽을 수 있어 현재 날씨 아이콘이 비지 않는다.
+ */
+internal fun nearestUltraSrtWeatherCode(
+    items: List<KmaForecastItem>,
+    timeZone: TimeZone,
+    nowMillis: Long,
+): WeatherCode? {
+    val skyItems = items.filter { it.category == "PTY" || it.category == "SKY" }
+    val nearestTime = skyItems
+        .mapNotNull { kmaDate(it.fcstDate, it.fcstTime, timeZone)?.time }
+        .minByOrNull { kotlin.math.abs(it - nowMillis) }
+        ?: return null
+    val values = skyItems
+        .filter { kmaDate(it.fcstDate, it.fcstTime, timeZone)?.time == nearestTime }
+        .associate { it.category to it.fcstValue }
+    return kmaWeatherCode(values["PTY"]?.toIntOrNull(), values["SKY"]?.toIntOrNull())
+}
+
+/**
+ * 현재 날씨 코드를 정한다.
+ * 1) 초단기실황의 PTY가 비·눈이면 그 값을 쓴다(실측).
+ * 2) 비가 오지 않으면 시간별 예보 중 지금과 가장 가까운 시각의 코드를 쓴다.
+ * 3) 시간별 예보를 요청하지 않았거나(wantsForecast=false) 비어 있으면 초단기예보의 SKY·PTY로 채운다.
+ */
+internal fun resolveCurrentWeatherCode(
+    ncstPty: Int?,
+    hourlyWeatherCode: WeatherCode?,
+    ultraSrtFcstItems: List<KmaForecastItem>,
+    timeZone: TimeZone,
+    nowMillis: Long,
+): WeatherCode? {
+    if (ncstPty != null && ncstPty != 0) {
+        return kmaWeatherCode(ncstPty, null)
+    }
+    return hourlyWeatherCode ?: nearestUltraSrtWeatherCode(ultraSrtFcstItems, timeZone, nowMillis)
 }
