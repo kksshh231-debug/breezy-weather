@@ -287,7 +287,8 @@ class KmaService @Inject constructor(
                     null
                 },
                 airQuality = air.wrapper,
-                alertList = alertItems,
+                // 특보를 요청하지 않은 새로고침에서는 null로 두어 저장된 특보를 지우지 않는다
+                alertList = if (wantsAlerts) alertItems else null,
                 failedFeatures = failedFeatures
             )
         }
