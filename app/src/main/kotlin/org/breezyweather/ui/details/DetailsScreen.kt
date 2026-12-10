@@ -243,14 +243,16 @@ fun DailyPagerIndicator(
                                 else -> date.getWeek(location, context)
                             }
                         )
-                        Text(
-                            text = date.getFormattedDayOfTheMonth(location, context),
-                            style = MaterialTheme.typography.headlineMedium
-                        )
+                        // Month first, then the day, so that Korean readers see 12월 → 10일
+                        // in the usual order instead of day-before-month.
                         Text(
                             text = alternateCalendar?.let {
                                 date.getFormattedMediumDayAndMonthInAdditionalCalendar(location, context)
                             } ?: date.getFormattedDate("MMM", location, context, withBestPattern = true)
+                        )
+                        Text(
+                            text = date.getFormattedDayOfTheMonth(location, context),
+                            style = MaterialTheme.typography.headlineMedium
                         )
                     }
                 }
