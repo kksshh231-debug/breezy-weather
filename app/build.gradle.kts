@@ -24,7 +24,7 @@ configure<ApplicationExtension> {
 
     defaultConfig {
         applicationId = "org.breezyweather"
-        versionCode = 60207
+        versionCode = 60208
         versionName = "6.2.3"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
@@ -68,7 +68,7 @@ configure<ApplicationExtension> {
     buildTypes {
         named("debug") {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-kma5"
+            versionNameSuffix = "-kma6"
         }
         named("release") {
             isShrinkResources = true
@@ -240,7 +240,7 @@ configure<ApplicationExtension> {
         it.buildConfigField(
             "String",
             "DEFAULT_LOCATION_SEARCH_SOURCE",
-            "\"${localProperties.getProperty("breezy.source.default_location_search") ?: "openmeteo"}\""
+            "\"${localProperties.getProperty("breezy.source.default_location_search") ?: "kma"}\""
         )
         it.buildConfigField(
             "String",

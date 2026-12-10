@@ -75,6 +75,7 @@ import org.breezyweather.R
 import org.breezyweather.common.activities.BreezyActivity
 import org.breezyweather.common.extensions.inputMethodManager
 import org.breezyweather.common.source.ConfigurableSource
+import org.breezyweather.common.source.KoreaSources
 import org.breezyweather.common.source.NonFreeNetSource
 import org.breezyweather.common.source.RemovedSource
 import org.breezyweather.common.source.getName
@@ -316,8 +317,9 @@ class SearchActivity : BreezyActivity() {
                             }
                         }
                         items(sourceManager.getLocationSearchSources()) {
+                            // 기상청은 내장 행정구역 목록으로 찾으므로 API 키가 없어도 고를 수 있다
                             val enabled = it !is RemovedSource &&
-                                (it !is ConfigurableSource || it.isConfigured) &&
+                                (it.id == KoreaSources.KMA_ID || it !is ConfigurableSource || it.isConfigured) &&
                                 (BuildConfig.FLAVOR != "freenet" || it !is NonFreeNetSource)
                             RadioButton(
                                 selected = locationSearchSource.id == it.id,

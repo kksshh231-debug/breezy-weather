@@ -18,6 +18,7 @@ package org.breezyweather.sources.kma
 
 import android.content.Context
 import breezyweather.domain.location.model.Location
+import breezyweather.domain.location.model.LocationAddressInfo
 import breezyweather.domain.source.SourceContinent
 import breezyweather.domain.source.SourceFeature
 import breezyweather.domain.weather.model.AirQuality
@@ -47,6 +48,7 @@ import org.breezyweather.common.preference.Preference
 import org.breezyweather.common.source.ConfigurableSource
 import org.breezyweather.common.source.HttpSource
 import org.breezyweather.common.source.LocationParametersSource
+import org.breezyweather.common.source.LocationSearchSource
 import org.breezyweather.common.source.WeatherSource
 import org.breezyweather.common.source.WeatherSource.Companion.PRIORITY_HIGHEST
 import org.breezyweather.common.source.WeatherSource.Companion.PRIORITY_NONE
@@ -56,6 +58,7 @@ import org.breezyweather.sources.kma.json.AirStationItem
 import org.breezyweather.sources.kma.json.KmaForecastItem
 import org.breezyweather.sources.kma.json.KmaForecastResponse
 import org.breezyweather.sources.kma.json.requireItems
+import org.breezyweather.sources.openmeteo.OpenMeteoGeocodingApi
 import org.breezyweather.unit.computing.computePollutantInUgm3FromPpb
 import org.breezyweather.unit.pollutant.PollutantConcentration.Companion.microgramsPerCubicMeter
 import org.breezyweather.unit.pollutant.PollutantConcentration.Companion.milligramsPerCubicMeter
@@ -87,7 +90,7 @@ import javax.inject.Named
 class KmaService @Inject constructor(
     @ApplicationContext private val context: Context,
     @Named("JsonClient") client: Retrofit.Builder,
-) : HttpSource(), WeatherSource, ConfigurableSource, LocationParametersSource {
+) : HttpSource(), WeatherSource, ConfigurableSource, LocationParametersSource, LocationSearchSource {
 
     override val id = SOURCE_ID
 
@@ -843,6 +846,57 @@ class KmaService @Inject constructor(
     }
 
     /* ------------------------------------------------------------------ */
+    /* 위치 검색                                                          */
+    /* ------------------------------------------------------------------ */
+
+    override val knownAmbiguousCountryCodes: Array<String> = emptyArray()
+
+    override val locationSearchAttribution by lazy {
+        if (isKoreanLocale) "대한민국 행정구역(행정안전부 기준)" else "Korean administrative divisions"
+    }
+
+    /**
+     * 내장 목록에 없는 이름(동·지명 등)은 Open-Meteo 지오코딩에 기대는 폴백.
+     * 기상청 API 키와 무관하게 동작하므로 지도 검색용으로만 쓴다.
+     */
+    private val mFallbackGeocodingApi: OpenMeteoGeocodingApi by lazy {
+        client.baseUrl(FALLBACK_GEOCODING_BASE_URL).build().create(OpenMeteoGeocodingApi::class.java)
+    }
+
+    override fun requestLocationSearch(
+        context: Context,
+        query: String,
+    ): Observable<List<LocationAddressInfo>> {
+        val local = KmaLocations.search(query).map { kmaAddressInfo(it) }
+        if (local.isNotEmpty()) {
+            return Observable.just(local)
+        }
+
+        // 내장 목록에 없는 검색어는 Open-Meteo로 넘긴다. 네트워크가 끊겨도 검색 화면이
+        // 깨지지 않도록 오류는 빈 목록으로 바꾼다(오류 대화상자를 띄우지 않는다).
+        return mFallbackGeocodingApi.getLocations(
+            name = query.trim(),
+            count = 20,
+            language = context.currentLocale.code
+        ).map { results ->
+            results.results.orEmpty()
+                .filter { it.countryCode.equals("KR", ignoreCase = true) }
+                .map { result ->
+                    LocationAddressInfo(
+                        latitude = result.latitude,
+                        longitude = result.longitude,
+                        timeZoneId = result.timezone ?: "Asia/Seoul",
+                        country = result.country ?: "대한민국",
+                        countryCode = "KR",
+                        admin1 = result.admin1,
+                        admin2 = result.admin2,
+                        city = result.name
+                    )
+                }
+        }.onErrorReturnItem(emptyList())
+    }
+
+    /* ------------------------------------------------------------------ */
     /* 설정                                                               */
     /* ------------------------------------------------------------------ */
 
@@ -905,8 +959,40 @@ class KmaService @Inject constructor(
         const val SOURCE_ID = "kma"
 
         private const val BASE_URL = "https://apis.data.go.kr/"
+
+        /** 내장 목록에 없는 검색어를 넘길 Open-Meteo 지오코딩 주소. */
+        private const val FALLBACK_GEOCODING_BASE_URL = "https://geocoding-api.open-meteo.com/"
         private val NUMBER_REGEX = Regex("-?\\d+(\\.\\d+)?")
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* 위치 검색 결과 변환 (Context 없이 동작해 단위 테스트로 검증한다)    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 내장 행정구역을 앱의 위치 정보로 바꾼다.
+ *
+ * 기상청·에어코리아는 대한민국 안에서만 동작하므로 나라와 시간대를 고정하고,
+ * 주소는 `시·도 / 시·군 / 구` 순서로 채운다(예: `강원특별자치도 / 태백시`).
+ */
+internal fun kmaAddressInfo(place: KmaPlace): LocationAddressInfo {
+    val isProvince = place.level == KmaPlaceLevel.PROVINCE
+    val isSubDistrict = place.level == KmaPlaceLevel.SUB_DISTRICT
+    return LocationAddressInfo(
+        latitude = place.latitude,
+        longitude = place.longitude,
+        timeZoneId = "Asia/Seoul",
+        country = "대한민국",
+        countryCode = "KR",
+        admin1 = if (isProvince) place.name else place.province,
+        city = when {
+            isProvince -> null
+            isSubDistrict -> place.city
+            else -> place.name
+        },
+        district = if (isSubDistrict) place.name else null
+    )
 }
 
 /* ------------------------------------------------------------------ */

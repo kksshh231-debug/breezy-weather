@@ -66,6 +66,7 @@ import org.breezyweather.common.source.AddressSource
 import org.breezyweather.common.source.BroadcastSource
 import org.breezyweather.common.source.ConfigurableSource
 import org.breezyweather.common.source.HttpSource
+import org.breezyweather.common.source.KoreaSources
 import org.breezyweather.common.source.LocationParametersSource
 import org.breezyweather.common.source.LocationResult
 import org.breezyweather.common.source.NonFreeNetSource
@@ -1032,7 +1033,8 @@ class RefreshHelper @Inject constructor(
         val searchService = sourceManager.getLocationSearchSourceOrDefault(locationSearchSource)
 
         // Debug source is not online
-        if (searchService is HttpSource && !context.isOnline()) {
+        // 기상청(kma)은 앱에 넣어 둔 행정구역 목록으로 찾으므로 인터넷이 없어도 검색된다
+        if (searchService is HttpSource && searchService.id != KoreaSources.KMA_ID && !context.isOnline()) {
             return Observable.error(NoNetworkException())
         }
 
