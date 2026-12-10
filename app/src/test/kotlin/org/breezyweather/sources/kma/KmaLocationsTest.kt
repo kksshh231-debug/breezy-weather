@@ -39,8 +39,8 @@ class KmaLocationsTest {
         val top = first(query)
         top.province shouldBe province
         top.name shouldBe name
-        abs(top.latitude - latitude) < 0.02 shouldBe true
-        abs(top.longitude - longitude) < 0.02 shouldBe true
+        (abs(top.latitude - latitude) < 0.02) shouldBe true
+        (abs(top.longitude - longitude) < 0.02) shouldBe true
     }
 
     @Test
