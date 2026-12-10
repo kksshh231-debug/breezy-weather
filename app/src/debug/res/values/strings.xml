@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      포크(KMA) 빌드는 모두 debug 빌드로 배포하므로 앱 이름을 debug 리소스에서 바꾼다.
+      res_fork/values/strings.xml 에 같은 이름을 두면 flavor 리소스와 겹쳐
+      "Duplicate resources [string/brand_name]" 빌드 오류가 난다.
+    -->
+    <string name="brand_name" translatable="false">Breezy KMA</string>
+</resources>

@@ -371,21 +371,15 @@ configure<ApplicationExtension> {
             kotlin.directories += "src/src_nonfreenet"
             res.directories += "src/res_nonfreenet"
             // 앱 아이콘은 포크 빌드에서도 정식 Breezy Weather 로고(res_breezy)를 쓴다.
-            // 포크 빌드가 쓰던 res_fork 에는 안드로이드 기본 로봇 아이콘만 있어서
-            // 런처에 기본 로봇이 보였다. res_fork 에는 이제 포크 앱 이름(brand_name)만 둔다.
+            // 예전에는 포크 빌드가 res_fork 를 썼는데, 그 안에는 안드로이드 기본 로봇
+            // 아이콘만 있어서 런처에 기본 로봇이 보였다(res_fork 는 지웠다).
+            // 포크 앱 이름(Breezy KMA)은 src/debug/res/values/strings.xml 에서 바꾼다.
             res.directories += "src/res_breezy"
-            // -Pbreezy 빌드는 정식 이름을 그대로 쓰므로 포크 이름은 포크 빌드에서만 더한다
-            if (!Config.isBreezy) {
-                res.directories += "src/res_fork"
-            }
         }
         getByName("freenet") {
             kotlin.directories += "src/src_freenet"
             // res.directories += "src/res_freenet"
             res.directories += "src/res_breezy"
-            if (!Config.isBreezy) {
-                res.directories += "src/res_fork"
-            }
         }
     }
 
