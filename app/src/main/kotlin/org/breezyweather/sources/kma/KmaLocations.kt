@@ -387,7 +387,7 @@ internal object KmaLocations {
             "시",
             "군",
             "구",
-            "도",
+            "도"
         )
         suffixes.forEach { suffix ->
             if (name.length > suffix.length && name.endsWith(suffix)) {
