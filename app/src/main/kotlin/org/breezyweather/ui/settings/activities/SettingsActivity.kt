@@ -338,7 +338,7 @@ class SettingsActivity : BreezyActivity() {
     }
 
     /**
-     * 저장된 대한민국 위치를 '자동' 기준(기상청 예보 + 에어코리아 대기질)으로 다시 맞춘다.
+     * 저장된 대한민국 위치를 '자동' 기준(기상청 예보·대기질·기상특보)으로 다시 맞춘다.
      * 위치를 나중에 추가했거나, 키를 나중에 넣어 아직 Open-Meteo로 남아 있는 경우를 위한 버튼.
      *
      * @return 실제로 바뀐 위치 수
@@ -353,7 +353,8 @@ class SettingsActivity : BreezyActivity() {
             val updated = location.applyDefaultPreset(sourceManager)
             if (updated.forecastSource != location.forecastSource ||
                 updated.airQualitySource != location.airQualitySource ||
-                updated.currentSource != location.currentSource
+                updated.currentSource != location.currentSource ||
+                updated.alertSource != location.alertSource
             ) {
                 refreshHelper.updateLocation(updated, location.formattedId)
                 changed++

@@ -458,7 +458,7 @@ private fun AirQualityChart(
 
     val maxY = remember(mappedValues, selectedPollutant) {
         max(
-            selectedPollutant?.maxY ?: PollutantIndex.aqiThresholds[4],
+            selectedPollutant?.maxY ?: PollutantIndex.indexExcessivePollution,
             mappedValues.values.maxOf {
                 if (selectedPollutant == null) {
                     it.getIndex()!!
@@ -514,7 +514,7 @@ private fun AirQualityChart(
         },
         colors = remember(selectedPollutant, reversedLevelColors) {
             persistentListOf(
-                (selectedPollutant?.thresholds ?: PollutantIndex.aqiThresholds)
+                (selectedPollutant?.thresholds ?: PollutantIndex.aqiThresholds.map { it.toDouble() })
                     .reversed()
                     .map { it.toFloat() }
                     .zip(reversedLevelColors)
@@ -524,7 +524,7 @@ private fun AirQualityChart(
         },
         trendHorizontalLines = remember(selectedPollutant) {
             persistentMapOf(
-                (selectedPollutant?.let { it.thresholds[3] } ?: PollutantIndex.aqiThresholds[3]).toDouble() to
+                (selectedPollutant?.let { it.thresholds[3] } ?: PollutantIndex.aqiThresholds[3].toDouble()) to
                     resources.getStringArray(R.array.air_quality_levels)[3]
             )
         },
@@ -545,8 +545,7 @@ private fun AirQualityChart(
         },
         endAxisItemPlacer = remember(selectedPollutant) {
             SpecificVerticalAxisItemPlacer(
-                (selectedPollutant?.thresholds ?: PollutantIndex.aqiThresholds)
-                    .map { it.toDouble() }
+                (selectedPollutant?.thresholds ?: PollutantIndex.aqiThresholds.map { it.toDouble() })
                     .toMutableList()
                     .apply {
                         if (maxY > last()) {
@@ -790,13 +789,21 @@ fun AirQualityScale(
                     modifier = Modifier.weight(1.5f)
                 )
             }
-            (selectedPollutant?.thresholds ?: PollutantIndex.aqiThresholds).forEachIndexed { index, startingValue ->
+            // 오염물질별 표는 농도 구간을, 통합지수 표는 지수 구간을 보여 준다.
+            // 마지막 초과 구간은 '000+' 한 줄로 접어 4개 등급만 보여 준다.
+            val scaleThresholds = (selectedPollutant?.thresholds
+                ?: PollutantIndex.aqiThresholds.map { it.toDouble() })
+                .take(PollutantIndex.aqiThresholds.size)
+            scaleThresholds.forEachIndexed { index, startingValue ->
+                // 구간의 시작 농도는 이전 등급에 걸치므로, 등급 이름은 다음 지수로 찾는다
                 val aqi = if (selectedPollutant == null) {
-                    startingValue
+                    startingValue.roundToInt()
                 } else {
-                    selectedPollutant.getIndex(startingValue.toDouble())
+                    selectedPollutant.getIndex(startingValue)?.let {
+                        if (index == 0) it else it + 1
+                    }
                 }
-                val endingValue = (selectedPollutant?.thresholds ?: PollutantIndex.aqiThresholds)
+                val endingValue = scaleThresholds
                     .getOrElse(index + 1) { null }
                     ?.let { " – ${(it - 1).format(decimals = 0, locale = context.currentLocale)}" }
                     ?: "+"

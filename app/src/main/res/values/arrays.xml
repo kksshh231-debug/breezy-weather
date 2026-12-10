@@ -422,37 +422,30 @@
     </integer-array>
 
     <!-- air quality levels -->
+    <!-- 한국 환경부·에어코리아 통합대기환경지수(CAI) 4단계 -->
     <string-array name="air_quality_levels">
         <item>@string/air_quality_level_1</item>
         <item>@string/air_quality_level_2</item>
         <item>@string/air_quality_level_3</item>
         <item>@string/air_quality_level_4</item>
-        <item>@string/air_quality_level_5</item>
-        <item>@string/air_quality_level_6</item>
     </string-array>
     <string-array name="air_quality_level_descriptions">
         <item>@string/air_quality_level_1_description</item>
         <item>@string/air_quality_level_2_description</item>
         <item>@string/air_quality_level_3_description</item>
         <item>@string/air_quality_level_4_description</item>
-        <item>@string/air_quality_level_5_description</item>
-        <item>@string/air_quality_level_6_description</item>
     </string-array>
     <string-array name="air_quality_level_harmless_exposures">
         <item>@string/air_quality_level_1_harmless_exposure</item>
         <item>@string/air_quality_level_2_harmless_exposure</item>
         <item>@string/air_quality_level_3_harmless_exposure</item>
         <item>@string/air_quality_level_4_harmless_exposure</item>
-        <item>@string/air_quality_level_5_harmless_exposure</item>
-        <item>@string/air_quality_level_6_harmless_exposure</item>
     </string-array>
     <integer-array name="air_quality_level_colors">
         <item>@color/aqiLevel_1</item>
         <item>@color/aqiLevel_2</item>
         <item>@color/aqiLevel_3</item>
         <item>@color/aqiLevel_4</item>
-        <item>@color/aqiLevel_5</item>
-        <item>@color/aqiLevel_6</item>
     </integer-array>
 
     <!-- pollen levels -->

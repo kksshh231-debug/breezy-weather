@@ -39,10 +39,11 @@
     <color name="windStrength_bf11">#5C9098</color>
     <color name="windStrength_bf12">#7D44A5</color>
 
-    <color name="aqiLevel_1">#00e59b</color>
-    <color name="aqiLevel_2">#ffc302</color>
-    <color name="aqiLevel_3">#ff712b</color>
-    <color name="aqiLevel_4">#f62a55</color>
+    <!-- 통합대기환경지수(CAI) 4단계: 좋음(파랑)·보통(초록)·나쁨(주황)·매우나쁨(빨강) -->
+    <color name="aqiLevel_1">#32a1ff</color>
+    <color name="aqiLevel_2">#00c73c</color>
+    <color name="aqiLevel_3">#ff8a00</color>
+    <color name="aqiLevel_4">#e64746</color>
     <color name="aqiLevel_5">#c72eaa</color>
     <color name="aqiLevel_6">#9930ff</color>
 

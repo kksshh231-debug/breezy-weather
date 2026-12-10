@@ -33,13 +33,21 @@ val AirQuality.validPollutants: List<PollutantIndex>
         ).filter { getConcentration(it) != null }
     }
 
+/**
+ * 통합대기환경지수(CAI).
+ *
+ * 한국 기준은 오염물질 6종(PM10·PM2.5·O₃·NO₂·SO₂·CO)의 지수 중 가장 나쁜 값을 쓴다.
+ * 이 앱은 한국 환경부·에어코리아 기준([PollutantIndex])으로 계산한다.
+ */
 fun AirQuality.getIndex(pollutant: PollutantIndex? = null): Int? {
     return if (pollutant == null) { // Air Quality
         val pollutantsAqi: List<Int> = listOfNotNull(
             getIndex(PollutantIndex.O3),
             getIndex(PollutantIndex.NO2),
             getIndex(PollutantIndex.PM10),
-            getIndex(PollutantIndex.PM25)
+            getIndex(PollutantIndex.PM25),
+            getIndex(PollutantIndex.SO2),
+            getIndex(PollutantIndex.CO)
         )
         if (pollutantsAqi.isNotEmpty()) pollutantsAqi.max() else null
     } else { // Specific pollutant

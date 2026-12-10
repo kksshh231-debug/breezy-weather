@@ -20,6 +20,7 @@ import io.reactivex.rxjava3.core.Observable
 import org.breezyweather.sources.kma.json.AirQualityResponse
 import org.breezyweather.sources.kma.json.AirStationResponse
 import org.breezyweather.sources.kma.json.KmaForecastResponse
+import org.breezyweather.sources.kma.json.WrnStatusResponse
 import retrofit2.http.GET
 import retrofit2.http.Query
 
@@ -70,6 +71,20 @@ interface KmaApi {
         @Query("nx") nx: Int,
         @Query("ny") ny: Int,
     ): Observable<KmaForecastResponse>
+
+    // 기상청_기상특보 조회서비스
+
+    /**
+     * 특보현황조회: 최근 7일 이내에 발표된 특보 중 지금 발효 중인 현황.
+     * t6(특보발효현황)에 지역별 특보가 문장으로 들어 있다.
+     */
+    @GET("1360000/WthrWrnInfoService/getPwnStatus")
+    fun getWrnStatus(
+        @Query("serviceKey") serviceKey: String,
+        @Query("pageNo") pageNo: Int,
+        @Query("numOfRows") numOfRows: Int,
+        @Query("dataType") dataType: String,
+    ): Observable<WrnStatusResponse>
 
     // 한국환경공단_에어코리아_대기오염정보
 

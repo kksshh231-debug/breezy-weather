@@ -23,14 +23,33 @@ import androidx.annotation.StringRes
 import org.breezyweather.R
 import org.breezyweather.common.extensions.currentLocale
 import org.breezyweather.domain.settings.SettingsManager
+import org.breezyweather.unit.computing.computePollutantInUgm3FromPpb
 import org.breezyweather.unit.formatting.UnitWidth
 import org.breezyweather.unit.pollutant.PollutantConcentrationUnit
 import org.breezyweather.unit.precipitation.PrecipitationUnit
 import kotlin.math.roundToInt
 
+/**
+ * 오염물질별 대기질 지수.
+ *
+ * 이 포크는 유럽 Plume AQI 대신 **환경부·한국환경공단 에어코리아의 기준**을 쓴다.
+ *
+ * - 통합대기환경지수(CAI): 0~50 좋음 / 51~100 보통 / 101~250 나쁨 / 251~500 매우나쁨
+ * - 오염물질별 농도 구간(2023년 이후 환경부 기준, 단위 µg/m³, CO는 mg/m³)
+ *   - PM10: 0~30 / 31~80 / 81~150 / 151~600
+ *   - PM2.5: 0~15 / 16~35 / 36~75 / 76~500
+ *   - O₃: 0~0.030 / 0.031~0.090 / 0.091~0.150 / 0.151~0.600 ppm
+ *   - NO₂: 0~0.030 / 0.031~0.060 / 0.061~0.200 / 0.201~2.000 ppm
+ *   - SO₂: 0~0.020 / 0.021~0.050 / 0.051~0.150 / 0.151~1.000 ppm
+ *   - CO: 0~2 / 3~9 / 10~15 / 16~50 ppm
+ *
+ * ppm으로 주어지는 기체 농도는 앱이 쓰는 µg/m³(CO는 mg/m³)로 환산한 뒤 같은 비율로
+ * 지수를 계산하므로, 에어코리아가 주는 ppm 값을 그대로 넣어도 한국 기준 등급이 나온다.
+ */
 enum class PollutantIndex(
     val id: String,
-    val thresholds: List<Int>,
+    /** 한국 기준 농도 구간(오염물질 표시 단위). 5개 값 = 4개 등급의 경계 */
+    val thresholds: List<Double>,
     val maxY: Int,
     val molecularMass: Double?,
     @StringRes val shortName: Int,
@@ -42,8 +61,8 @@ enum class PollutantIndex(
 ) {
     PM25(
         "pm25",
-        listOf(0, 5, 15, 30, 60, 150), // Plume 2023
-        60,
+        listOf(0.0, 15.0, 35.0, 75.0, 500.0), // 환경부 PM2.5 기준
+        75,
         null,
         R.string.air_quality_pm25,
         R.string.air_quality_pm25_voice,
@@ -54,8 +73,8 @@ enum class PollutantIndex(
     ),
     PM10(
         "pm10",
-        listOf(0, 15, 45, 80, 160, 400), // Plume 2023
-        160,
+        listOf(0.0, 30.0, 80.0, 150.0, 600.0), // 환경부 PM10 기준
+        150,
         null,
         R.string.air_quality_pm10,
         R.string.air_quality_pm10_voice,
@@ -66,8 +85,8 @@ enum class PollutantIndex(
     ),
     O3(
         "o3",
-        listOf(0, 50, 100, 160, 240, 480), // Plume 2023
-        240,
+        koreanThresholdsInMicrograms(48.0, 0.000, 0.030, 0.090, 0.150, 0.600),
+        294,
         48.0,
         R.string.air_quality_o3,
         R.string.air_quality_o3_voice,
@@ -78,8 +97,8 @@ enum class PollutantIndex(
     ),
     NO2(
         "no2",
-        listOf(0, 10, 25, 200, 400, 1000), // Plume 2023
-        200,
+        koreanThresholdsInMicrograms(46.0055, 0.000, 0.030, 0.060, 0.200, 2.000),
+        376,
         46.0055,
         R.string.air_quality_no2,
         R.string.air_quality_no2_voice,
@@ -90,15 +109,8 @@ enum class PollutantIndex(
     ),
     SO2(
         "so2",
-        listOf(
-            0,
-            20,
-            40, // daily
-            270,
-            500, // 10 min
-            960 // linear prolongation
-        ), // WHO 2021
-        270,
+        koreanThresholdsInMicrograms(64.066, 0.000, 0.020, 0.050, 0.150, 1.000),
+        393,
         64.066,
         R.string.air_quality_so2,
         R.string.air_quality_so2_voice,
@@ -109,15 +121,8 @@ enum class PollutantIndex(
     ),
     CO(
         "co",
-        listOf(
-            0,
-            2,
-            4, // daily
-            35, // hourly
-            100, // 15 min
-            230 // linear prolongation
-        ), // WHO 2021
-        35,
+        koreanThresholdsInMilligrams(28.01, 0.000, 2.000, 9.000, 15.000, 50.000),
+        17,
         28.01,
         R.string.air_quality_co,
         R.string.air_quality_co_voice,
@@ -129,16 +134,25 @@ enum class PollutantIndex(
     ;
 
     companion object {
-        // Plume 2023
-        val aqiThresholds = listOf(0, 20, 50, 100, 150, 250)
+        // 통합대기환경지수(CAI) 등급 경계: 0~50 좋음, 51~100 보통, 101~250 나쁨, 251~500 매우나쁨
+        val aqiThresholds = listOf(0, 51, 101, 251)
+
+        // 농도 → 지수 선형 보간에 쓰는 지수 경계(등급 경계와 같은 자리)
+        private val indexThresholds = listOf(0, 50, 100, 250, 500)
+
         val namesArrayId = R.array.air_quality_levels
         val descriptionsArrayId = R.array.air_quality_level_descriptions
         val harmlessExposuresArrayId = R.array.air_quality_level_harmless_exposures
         val colorsArrayId = R.array.air_quality_level_colors
 
+        /** 보통 단계가 시작되는 지수 */
         val indexFreshAir = aqiThresholds[1]
-        val indexHighPollution = aqiThresholds[3]
-        val indexExcessivePollution = aqiThresholds.last()
+
+        /** 나쁨 단계가 시작되는 지수 */
+        val indexHighPollution = aqiThresholds[2]
+
+        /** 매우나쁨 단계가 시작되는 지수(그래프·막대의 상한으로도 쓴다) */
+        val indexExcessivePollution = aqiThresholds[3]
 
         fun getAqiToLevel(aqi: Int?): Int? {
             if (aqi == null) return null
@@ -188,29 +202,14 @@ enum class PollutantIndex(
         }
     }
 
-    private fun getIndex(cp: Double, bpLo: Int, bpHi: Int, inLo: Int, inHi: Int): Int {
+    private fun getIndex(cp: Double, bpLo: Double, bpHi: Double, inLo: Int, inHi: Int): Int {
         // Result will be incorrect if we don’t cast to double
         return (
             (inHi.toDouble() - inLo.toDouble()) /
-                (bpHi.toDouble() - bpLo.toDouble()) *
-                (cp - bpLo.toDouble()) +
+                (bpHi - bpLo) *
+                (cp - bpLo) +
                 inLo.toDouble()
             ).roundToInt()
-    }
-
-    private fun getIndex(cp: Double, level: Int): Int {
-        return if (level < thresholds.lastIndex) {
-            getIndex(
-                cp,
-                thresholds[level],
-                thresholds[level + 1],
-                aqiThresholds[level],
-                aqiThresholds[level + 1]
-            )
-        } else {
-            // Continue producing a linear index above lastIndex
-            ((cp * aqiThresholds.last()) / thresholds.last()).roundToInt()
-        }
     }
 
     fun getFullName(context: Context): String {
@@ -231,17 +230,25 @@ enum class PollutantIndex(
         )
     }
 
+    /**
+     * 한국 기준 농도 구간으로 통합대기환경지수(0~500)를 계산한다.
+     * 구간 안에서는 선형 보간하고, 마지막 구간(매우나쁨)을 넘으면 500에서 멈춘다.
+     */
     fun getIndex(cp: Double?): Int? {
         if (cp == null) return null
-        val level = thresholds.indexOfLast { cp >= it }
-        return if (level >= 0) getIndex(cp, level) else null
+        val band = thresholds.indexOfLast { cp >= it }
+        if (band < 0) return null
+        if (band >= thresholds.lastIndex) return indexThresholds.last()
+        return getIndex(
+            cp,
+            thresholds[band],
+            thresholds[band + 1],
+            indexThresholds[band],
+            indexThresholds[band + 1]
+        )
     }
 
-    fun getLevel(cp: Double?): Int? {
-        if (cp == null) return null
-        val level = thresholds.indexOfLast { cp >= it }
-        return if (level >= 0) level else null
-    }
+    fun getLevel(cp: Double?): Int? = getAqiToLevel(getIndex(cp))
 
     val excessivePollution = thresholds.last()
 
@@ -250,4 +257,28 @@ enum class PollutantIndex(
 
     @ColorInt
     fun getColor(context: Context, cp: Double?): Int = getAqiToColor(context, getIndex(cp))
+}
+
+/**
+ * ppm으로 주어지는 기체 농도 구간을 앱이 쓰는 µg/m³로 환산한다.
+ * (에어코리아가 주는 ppm 값을 그대로 넣어도 같은 비율로 등급이 나오게 하기 위함)
+ */
+private fun koreanThresholdsInMicrograms(
+    molecularMass: Double,
+    vararg ppm: Double,
+): List<Double> {
+    return ppm.map { value ->
+        computePollutantInUgm3FromPpb(
+            molecularMass = molecularMass,
+            concentrationInPpb = value * 1000.0
+        ) ?: 0.0
+    }
+}
+
+/** CO처럼 mg/m³로 표시하는 기체의 ppm 구간을 mg/m³로 환산한다. */
+private fun koreanThresholdsInMilligrams(
+    molecularMass: Double,
+    vararg ppm: Double,
+): List<Double> {
+    return koreanThresholdsInMicrograms(molecularMass, *ppm).map { it / 1000.0 }
 }

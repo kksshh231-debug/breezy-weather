@@ -23,6 +23,8 @@ import breezyweather.domain.source.SourceFeature
 import com.google.maps.android.SphericalUtil
 import com.google.maps.android.model.LatLng
 import org.breezyweather.R
+import org.breezyweather.common.source.ConfigurableSource
+import org.breezyweather.common.source.KoreaSources
 import org.breezyweather.domain.weather.model.getRiseProgress
 import org.breezyweather.sources.SourceManager
 
@@ -54,6 +56,12 @@ val Location.isDaylight: Boolean
 fun Location.applyDefaultPreset(sourceManager: SourceManager): Location {
     val forecastSource = sourceManager.getBestSourceForFeatureOrDefault(this, SourceFeature.FORECAST)!!.id
 
+    // 대한민국 위치의 특보는 기상청 기상특보를 1순위로 쓴다.
+    // (다른 나라 기본 특보 소스인 AccuWeather보다 기상청 특보가 정확하고, 키가 없으면 예전처럼 자동 선택)
+    val kmaSource = sourceManager.getWeatherSource(KoreaSources.KMA_ID)
+    val kmaAlertReady = kmaSource != null &&
+        (kmaSource !is ConfigurableSource || (kmaSource.isConfigured && !kmaSource.isRestricted))
+
     return copy(
         forecastSource = forecastSource,
         currentSource = sourceManager.getBestSourceForFeature(this, SourceFeature.CURRENT)?.id
@@ -65,7 +73,11 @@ fun Location.applyDefaultPreset(sourceManager: SourceManager): Location {
         airQualitySource = sourceManager.getBestSourceForFeatureOrDefault(this, SourceFeature.AIR_QUALITY)?.id,
         pollenSource = sourceManager.getBestSourceForFeatureOrDefault(this, SourceFeature.POLLEN)?.id,
         minutelySource = sourceManager.getBestSourceForFeatureOrDefault(this, SourceFeature.MINUTELY)?.id,
-        alertSource = sourceManager.getBestSourceForFeatureOrDefault(this, SourceFeature.ALERT)?.id,
+        alertSource = if (KoreaSources.isKorea(countryCode) && kmaAlertReady) {
+            KoreaSources.KMA_ID
+        } else {
+            sourceManager.getBestSourceForFeatureOrDefault(this, SourceFeature.ALERT)?.id
+        },
         normalsSource = sourceManager.getBestSourceForFeatureOrDefault(this, SourceFeature.NORMALS)?.id,
         reverseGeocodingSource = sourceManager
             .getBestSourceForFeatureOrDefault(this, SourceFeature.REVERSE_GEOCODING)?.id

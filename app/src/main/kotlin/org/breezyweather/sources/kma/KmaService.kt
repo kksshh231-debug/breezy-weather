@@ -21,6 +21,7 @@ import breezyweather.domain.location.model.Location
 import breezyweather.domain.source.SourceContinent
 import breezyweather.domain.source.SourceFeature
 import breezyweather.domain.weather.model.AirQuality
+import breezyweather.domain.weather.model.Alert
 import breezyweather.domain.weather.model.Precipitation
 import breezyweather.domain.weather.model.PrecipitationProbability
 import breezyweather.domain.weather.model.Wind
@@ -113,14 +114,20 @@ class KmaService @Inject constructor(
         if (isKoreanLocale) "에어코리아 대기오염정보" else "AirKorea"
     }
 
+    private val alertAttribution by lazy {
+        if (isKoreanLocale) "기상청 기상특보" else "Korea Meteorological Administration"
+    }
+
     override val supportedFeatures = mapOf(
         SourceFeature.FORECAST to weatherAttribution,
         SourceFeature.CURRENT to weatherAttribution,
-        SourceFeature.AIR_QUALITY to airQualityAttribution
+        SourceFeature.AIR_QUALITY to airQualityAttribution,
+        SourceFeature.ALERT to alertAttribution
     )
 
     override val attributionLinks = mapOf(
         "기상청" to "https://www.kma.go.kr/",
+        "기상특보" to "https://www.weather.go.kr/w/weather/warning/status.do",
         "에어코리아" to "https://www.airkorea.or.kr/",
         "공공데이터포털" to "https://www.data.go.kr/"
     )
@@ -171,6 +178,7 @@ class KmaService @Inject constructor(
         val wantsForecast = SourceFeature.FORECAST in requestedFeatures
         val wantsCurrent = SourceFeature.CURRENT in requestedFeatures
         val wantsAirQuality = SourceFeature.AIR_QUALITY in requestedFeatures
+        val wantsAlerts = SourceFeature.ALERT in requestedFeatures
 
         val ncst: Observable<List<KmaForecastItem>> = if (wantsCurrent) {
             fetchForecast(
@@ -247,7 +255,13 @@ class KmaService @Inject constructor(
             Observable.just(AirResult())
         }
 
-        return Observable.zip(ncst, ultraSrtFcst, vilageFcst, airQuality) { ncstItems, ultraItems, vilageItems, air ->
+        val alerts: Observable<List<Alert>> = if (wantsAlerts) {
+            fetchAlerts(kmaApiKey, location)
+        } else {
+            Observable.just(emptyList())
+        }
+
+        return Observable.zip(ncst, ultraSrtFcst, vilageFcst, airQuality, alerts) { ncstItems, ultraItems, vilageItems, air, alertItems ->
             val hourlyForecast = if (wantsForecast) {
                 getHourlyForecast(location, vilageItems, ultraItems)
             } else {
@@ -267,8 +281,47 @@ class KmaService @Inject constructor(
                     null
                 },
                 airQuality = air.wrapper,
+                alertList = alertItems,
                 failedFeatures = failedFeatures
             )
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 기상특보                                                           */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * 기상청 특보현황(getPwnStatus)에서 지금 발효 중인 특보만 골라 온다.
+     *
+     * - 특보가 없으면 빈 목록을 돌려준다.
+     * - 아직 「기상청_기상특보 조회서비스」를 활용신청하지 않아 401/403이 나거나,
+     *   응답 형식이 예상과 달라도 오류를 올리지 않고 조용히 빈 목록으로 넘어간다.
+     *   (특보를 못 받았다고 새로고침 오류 팝업이 뜨면 안 된다)
+     */
+    private fun fetchAlerts(
+        apiKey: String,
+        location: Location,
+    ): Observable<List<Alert>> {
+        val names = kmaLocationRegions(
+            admin1 = location.admin1,
+            admin2 = location.admin2,
+            city = location.city,
+            district = location.district
+        )
+        return mKmaApi.getWrnStatus(
+            serviceKey = apiKey,
+            pageNo = 1,
+            numOfRows = 100,
+            dataType = "JSON"
+        ).map { response ->
+            kmaWarningAlerts(
+                items = response.requireItems(),
+                location = names,
+                timeZone = location.timeZone
+            )
+        }.onErrorReturn {
+            emptyList()
         }
     }
 
@@ -611,29 +664,7 @@ class KmaService @Inject constructor(
     }
 
     private fun getAirQuality(items: List<AirQualityItem>): AirQualityWrapper? {
-        val latest = items.maxByOrNull { it.dataTime } ?: return null
-        val airQuality = AirQuality(
-            pM25 = latest.pm25Value.toDoubleOrNull()?.microgramsPerCubicMeter,
-            pM10 = latest.pm10Value.toDoubleOrNull()?.microgramsPerCubicMeter,
-            // 에어코리아는 SO2·NO2·O3·CO를 ppm으로 준다 → ppb로 바꿔 µg/m³(CO는 mg/m³)로 환산
-            sO2 = computePollutantInUgm3FromPpb(
-                molecularMass = 64.066,
-                concentrationInPpb = latest.so2Value.toDoubleOrNull()?.times(1000)
-            )?.microgramsPerCubicMeter,
-            nO2 = computePollutantInUgm3FromPpb(
-                molecularMass = 46.0055,
-                concentrationInPpb = latest.no2Value.toDoubleOrNull()?.times(1000)
-            )?.microgramsPerCubicMeter,
-            o3 = computePollutantInUgm3FromPpb(
-                molecularMass = 48.0,
-                concentrationInPpb = latest.o3Value.toDoubleOrNull()?.times(1000)
-            )?.microgramsPerCubicMeter,
-            cO = computePollutantInUgm3FromPpb(
-                molecularMass = 28.01,
-                concentrationInPpb = latest.coValue.toDoubleOrNull()
-            )?.milligramsPerCubicMeter
-        )
-        if (!airQuality.isValid) return null
+        val airQuality = kmaAirQuality(items) ?: return null
         return AirQualityWrapper(current = airQuality)
     }
 
@@ -869,6 +900,42 @@ class KmaService @Inject constructor(
         private const val BASE_URL = "https://apis.data.go.kr/"
         private val NUMBER_REGEX = Regex("-?\\d+(\\.\\d+)?")
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* 대기질 환산 (Context 없이 동작해 단위 테스트로 검증한다)            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 에어코리아 측정값을 앱의 대기질 모델로 바꾼다.
+ *
+ * 에어코리아는 SO₂·NO₂·O₃·CO를 ppm으로 주므로 ppb로 바꿔(×1000) µg/m³로 환산하고,
+ * CO는 mg/m³로 표시한다. CO에 ×1000을 빠뜨리면 0.5 ppm이 0.0005 mg/m³로 1000분의 1이 되어
+ * 지수가 늘 '좋음'으로 나오므로 반드시 함께 환산한다.
+ */
+internal fun kmaAirQuality(items: List<AirQualityItem>): AirQuality? {
+    val latest = items.maxByOrNull { it.dataTime } ?: return null
+    val airQuality = AirQuality(
+        pM25 = latest.pm25Value.toDoubleOrNull()?.microgramsPerCubicMeter,
+        pM10 = latest.pm10Value.toDoubleOrNull()?.microgramsPerCubicMeter,
+        sO2 = computePollutantInUgm3FromPpb(
+            molecularMass = 64.066,
+            concentrationInPpb = latest.so2Value.toDoubleOrNull()?.times(1000)
+        )?.microgramsPerCubicMeter,
+        nO2 = computePollutantInUgm3FromPpb(
+            molecularMass = 46.0055,
+            concentrationInPpb = latest.no2Value.toDoubleOrNull()?.times(1000)
+        )?.microgramsPerCubicMeter,
+        o3 = computePollutantInUgm3FromPpb(
+            molecularMass = 48.0,
+            concentrationInPpb = latest.o3Value.toDoubleOrNull()?.times(1000)
+        )?.microgramsPerCubicMeter,
+        cO = computePollutantInUgm3FromPpb(
+            molecularMass = 28.01,
+            concentrationInPpb = latest.coValue.toDoubleOrNull()?.times(1000)
+        )?.milligramsPerCubicMeter
+    )
+    return if (airQuality.isValid) airQuality else null
 }
 
 /* ------------------------------------------------------------------ */

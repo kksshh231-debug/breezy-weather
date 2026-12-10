@@ -45,7 +45,7 @@ class HourlyAirQualityAdapter(
     activity: BreezyActivity,
     location: Location,
 ) : AbsHourlyTrendAdapter(activity, location) {
-    private var mHighestIndex = PollutantIndex.aqiThresholds[4]
+    private var mHighestIndex = PollutantIndex.indexExcessivePollution
 
     inner class ViewHolder(itemView: View) : AbsHourlyTrendAdapter.ViewHolder(itemView) {
         private val mPolylineAndHistogramView = PolylineAndHistogramView(itemView.context)
@@ -144,7 +144,7 @@ class HourlyAirQualityAdapter(
             TrendRecyclerView.KeyLine(
                 PollutantIndex.indexFreshAir.toFloat(),
                 PollutantIndex.indexFreshAir.toString(),
-                activity.resources.getStringArray(R.array.air_quality_levels)[1],
+                PollutantIndex.getAqiToName(activity, PollutantIndex.indexFreshAir)!!,
                 TrendRecyclerView.KeyLine.ContentPosition.ABOVE_LINE
             )
         )
@@ -152,7 +152,7 @@ class HourlyAirQualityAdapter(
             TrendRecyclerView.KeyLine(
                 PollutantIndex.indexHighPollution.toFloat(),
                 PollutantIndex.indexHighPollution.toString(),
-                activity.resources.getStringArray(R.array.air_quality_levels)[3],
+                PollutantIndex.getAqiToName(activity, PollutantIndex.indexHighPollution)!!,
                 TrendRecyclerView.KeyLine.ContentPosition.ABOVE_LINE
             )
         )
@@ -160,7 +160,7 @@ class HourlyAirQualityAdapter(
             TrendRecyclerView.KeyLine(
                 PollutantIndex.indexExcessivePollution.toFloat(),
                 PollutantIndex.indexExcessivePollution.toString(),
-                activity.resources.getStringArray(R.array.air_quality_levels)[5],
+                PollutantIndex.getAqiToName(activity, PollutantIndex.indexExcessivePollution)!!,
                 TrendRecyclerView.KeyLine.ContentPosition.ABOVE_LINE
             )
         )

@@ -171,6 +171,47 @@ data class AirStationItem(
 )
 
 /*
+ * 기상청_기상특보 조회서비스 (특보현황조회 getPwnStatus)
+ *
+ * 정상:  {"response": {"header": {...}, "body": {"items": {"item": [...]}}}}
+ * 오류:  {"OpenAPI_ServiceResponse": {"cmmMsgHeader": {...}}}   (활용 미신청 등)
+ *
+ * t6에는 발표 시점의 특보발효현황이 문장으로 들어 있다.
+ */
+
+@Serializable
+data class WrnStatusResponse(
+    val response: WrnStatusEnvelope? = null,
+    @SerialName("OpenAPI_ServiceResponse") val openApiError: OpenApiError? = null,
+)
+
+@Serializable
+data class WrnStatusEnvelope(
+    val header: ApiHeader? = null,
+    val body: WrnStatusBody? = null,
+)
+
+@Serializable
+data class WrnStatusBody(
+    @Serializable(with = WrnStatusItemsSerializer::class)
+    val items: List<KmaWarningStatusItem> = emptyList(),
+)
+
+@Serializable
+data class KmaWarningStatusItem(
+    /** 발표시각 (yyyyMMddHHmm) */
+    @Serializable(with = LenientStringSerializer::class) val tmFc: String = "",
+    @Serializable(with = LenientStringSerializer::class) val tmSeq: String = "",
+    /** 특보발효현황 시각 (yyyyMMddHHmm) */
+    @Serializable(with = LenientStringSerializer::class) val tmEf: String = "",
+    /** 특보발효현황 내용: `o 폭염경보 : 울산(울산서부)` 형태 */
+    @Serializable(with = LenientStringSerializer::class) val t6: String = "",
+    /** 예비특보 발효현황 */
+    @Serializable(with = LenientStringSerializer::class) val t7: String = "",
+    @Serializable(with = LenientStringSerializer::class) val other: String = "",
+)
+
+/*
  * 직렬화기
  */
 
@@ -248,6 +289,9 @@ object AirQualityItemsSerializer :
 object AirStationItemsSerializer :
     FlexibleItemListSerializer<AirStationItem>(AirStationItem.serializer())
 
+object WrnStatusItemsSerializer :
+    FlexibleItemListSerializer<KmaWarningStatusItem>(KmaWarningStatusItem.serializer())
+
 /**
  * 응답 헤더에 오류 코드가 실려 온 경우(HTTP 200) 사람이 읽을 수 있는 예외로 바꾼다.
  */
@@ -262,6 +306,11 @@ fun AirQualityResponse.requireItems(): List<AirQualityItem> {
 }
 
 fun AirStationResponse.requireItems(): List<AirStationItem> {
+    openApiError?.cmmMsgHeader?.let { throw SerializationException(it.reason) }
+    return response?.body?.items ?: emptyList()
+}
+
+fun WrnStatusResponse.requireItems(): List<KmaWarningStatusItem> {
     openApiError?.cmmMsgHeader?.let { throw SerializationException(it.reason) }
     return response?.body?.items ?: emptyList()
 }
