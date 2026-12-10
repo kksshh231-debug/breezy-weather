@@ -261,7 +261,13 @@ class KmaService @Inject constructor(
             Observable.just(emptyList())
         }
 
-        return Observable.zip(ncst, ultraSrtFcst, vilageFcst, airQuality, alerts) { ncstItems, ultraItems, vilageItems, air, alertItems ->
+        return Observable.zip(ncst, ultraSrtFcst, vilageFcst, airQuality, alerts) {
+                ncstItems,
+                ultraItems,
+                vilageItems,
+                air,
+                alertItems,
+            ->
             val hourlyForecast = if (wantsForecast) {
                 getHourlyForecast(location, vilageItems, ultraItems)
             } else {
@@ -909,9 +915,8 @@ class KmaService @Inject constructor(
 /**
  * 에어코리아 측정값을 앱의 대기질 모델로 바꾼다.
  *
- * 에어코리아는 SO₂·NO₂·O₃·CO를 ppm으로 주므로 ppb로 바꿔(×1000) µg/m³로 환산하고,
- * CO는 mg/m³로 표시한다. CO에 ×1000을 빠뜨리면 0.5 ppm이 0.0005 mg/m³로 1000분의 1이 되어
- * 지수가 늘 '좋음'으로 나오므로 반드시 함께 환산한다.
+ * 에어코리아는 SO₂·NO₂·O₃·CO를 ppm으로 주므로 ppb로 바꿔(×1000) µg/m³로 환산해 저장한다.
+ * (CO는 화면에서 mg/m³로 표시되지만, 저장은 다른 소스와 같이 µg/m³로 맞춘다)
  */
 internal fun kmaAirQuality(items: List<AirQualityItem>): AirQuality? {
     val latest = items.maxByOrNull { it.dataTime } ?: return null
@@ -933,7 +938,7 @@ internal fun kmaAirQuality(items: List<AirQualityItem>): AirQuality? {
         cO = computePollutantInUgm3FromPpb(
             molecularMass = 28.01,
             concentrationInPpb = latest.coValue.toDoubleOrNull()?.times(1000)
-        )?.milligramsPerCubicMeter
+        )?.microgramsPerCubicMeter
     )
     return if (airQuality.isValid) airQuality else null
 }

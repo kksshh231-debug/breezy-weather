@@ -21,7 +21,7 @@ import breezyweather.domain.weather.reference.AlertSeverity
 import org.breezyweather.sources.kma.json.KmaWarningStatusItem
 import java.util.TimeZone
 
-/**
+/*
  * 기상청 특보현황(getPwnStatus)의 `t6`(특보발효현황)을 해석해, 지금 내 위치에 발효 중인 특보만 골라 낸다.
  *
  * t6는 사람이 읽는 문장이라 대략 이런 모양이다.

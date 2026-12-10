@@ -791,8 +791,10 @@ fun AirQualityScale(
             }
             // 오염물질별 표는 농도 구간을, 통합지수 표는 지수 구간을 보여 준다.
             // 마지막 초과 구간은 '000+' 한 줄로 접어 4개 등급만 보여 준다.
-            val scaleThresholds = (selectedPollutant?.thresholds
-                ?: PollutantIndex.aqiThresholds.map { it.toDouble() })
+            val scaleThresholds = (
+                selectedPollutant?.thresholds
+                    ?: PollutantIndex.aqiThresholds.map { it.toDouble() }
+                )
                 .take(PollutantIndex.aqiThresholds.size)
             scaleThresholds.forEachIndexed { index, startingValue ->
                 // 구간의 시작 농도는 이전 등급에 걸치므로, 등급 이름은 다음 지수로 찾는다
