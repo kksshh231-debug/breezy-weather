@@ -58,7 +58,7 @@ class WindViewHolder(parent: ViewGroup) : AbstractMainCardViewHolder(
 
             wind.speed?.let { speed ->
                 windSpeedValueView.text = UnitUtils.formatUnitsHalfSize(
-                    speed.formatMeasure(context, valueWidth = UnitWidth.NARROW)
+                    speed.formatMeasure(context, valueWidth = UnitWidth.SHORT)
                 )
             }
 
@@ -82,7 +82,7 @@ class WindViewHolder(parent: ViewGroup) : AbstractMainCardViewHolder(
             windDetailView.text = if (wind.speed != null && wind.gusts != null && wind.gusts!! > wind.speed!!) {
                 context.getString(R.string.wind_gusts_short) +
                     context.getString(R.string.colon_separator) +
-                    wind.gusts!!.formatMeasure(context, valueWidth = UnitWidth.NARROW)
+                    wind.gusts!!.formatMeasure(context, valueWidth = UnitWidth.SHORT)
             } else {
                 wind.getDirection(context, short = true)?.let {
                     if (wind.degree!! in 0.0..360.0) {

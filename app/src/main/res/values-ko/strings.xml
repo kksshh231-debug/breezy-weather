@@ -514,8 +514,8 @@
     <string name="wind_gusts_short">돌풍</string>
     <string name="wind_direction_N">북</string>
     <string name="wind_direction_NE">북동</string>
-    <string name="wind_direction_E">서</string>
-    <string name="wind_direction_SE">남서</string>
+    <string name="wind_direction_E">동</string>
+    <string name="wind_direction_SE">남동</string>
     <string name="wind_direction_S">남</string>
     <string name="wind_direction_SW">남서</string>
     <string name="wind_direction_W">서</string>

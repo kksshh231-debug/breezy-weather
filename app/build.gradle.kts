@@ -68,7 +68,7 @@ configure<ApplicationExtension> {
     buildTypes {
         named("debug") {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-kma7"
+            versionNameSuffix = "-kma8"
         }
         named("release") {
             isShrinkResources = true

@@ -431,8 +431,8 @@ class KmaService @Inject constructor(
                 temperature = values["T1H"]?.toDoubleOrNull()?.celsius
             ),
             wind = Wind(
-                degree = values["VEC"]?.toDoubleOrNull(),
-                speed = values["WSD"]?.toDoubleOrNull()?.metersPerSecond
+                degree = values["VEC"]?.toDoubleOrNull()?.takeIf { it >= 0.0 },
+                speed = values["WSD"]?.toDoubleOrNull()?.takeIf { it >= 0.0 }?.metersPerSecond
             ),
             relativeHumidity = values["REH"]?.toDoubleOrNull()?.percent
         )
@@ -491,8 +491,8 @@ class KmaService @Inject constructor(
                         total = values["POP"]?.toDoubleOrNull()?.percent
                     ),
                     wind = Wind(
-                        degree = values["VEC"]?.toDoubleOrNull(),
-                        speed = values["WSD"]?.toDoubleOrNull()?.metersPerSecond
+                        degree = values["VEC"]?.toDoubleOrNull()?.takeIf { it >= 0.0 },
+                        speed = values["WSD"]?.toDoubleOrNull()?.takeIf { it >= 0.0 }?.metersPerSecond
                     ),
                     relativeHumidity = values["REH"]?.toDoubleOrNull()?.percent
                 )
@@ -569,7 +569,7 @@ class KmaService @Inject constructor(
             .maxOrNull()
         val windSpeed = hours.mapNotNull { it.wind?.speed?.inMetersPerSecond }.maxOrNull()
         val windDegrees = hours.mapNotNull { it.wind?.degree }
-        val windDegree = if (windDegrees.isEmpty()) null else windDegrees.average()
+        val windDegree = circularMeanDegrees(windDegrees)
 
         return HalfDayWrapper(
             weatherCode = dominantWeatherCode(hours.mapNotNull { it.weatherCode }),
@@ -1033,6 +1033,28 @@ internal fun kmaAirQuality(items: List<AirQualityItem>): AirQuality? {
 /* ------------------------------------------------------------------ */
 /* 인증키·날씨 코드 도우미 (Context 없이 동작해 단위 테스트로 검증한다) */
 /* ------------------------------------------------------------------ */
+
+/**
+ * 풍향(도)들의 원형 평균(circular mean)을 구한다.
+ *
+ * 풍향은 0°와 360°가 같은 북풍인 각도라서 산술 평균을 내면 350°와 10°의 평균이 180°(남풍)으로
+ * 반대로 나온다. 각도를 단위 벡터 (cos, sin)로 바꿔 더한 뒤 atan2로 다시 각도로 되돌린다.
+ * 정반대 풍향(예: 0°와 180°)처럼 벡터 합이 0에 가까우면 평균 방향을 정할 수 없으므로 null을 돌려준다.
+ * 결과는 [0.0, 360.0) 범위다.
+ */
+internal fun circularMeanDegrees(degrees: List<Double>): Double? {
+    if (degrees.isEmpty()) return null
+    var sumSin = 0.0
+    var sumCos = 0.0
+    degrees.forEach { degree ->
+        val radians = Math.toRadians(degree)
+        sumSin += kotlin.math.sin(radians)
+        sumCos += kotlin.math.cos(radians)
+    }
+    if (kotlin.math.hypot(sumSin, sumCos) < 1e-6) return null
+    val mean = Math.toDegrees(kotlin.math.atan2(sumSin, sumCos))
+    return ((mean % 360.0) + 360.0) % 360.0
+}
 
 private val KMA_API_KEY_WHITESPACE = Regex("\\s+")
 
