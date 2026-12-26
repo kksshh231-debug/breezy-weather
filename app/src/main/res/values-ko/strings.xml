@@ -832,4 +832,17 @@
     <string name="settings_main_background_title">날씨 기반 배경</string>
     <string name="settings_weather_source_no_longer_exists">%s (더는 존재하지 않음)</string>
     <string name="action_reset_to_default">기본값으로 초기화</string>
+    <string name="settings_weather_source_its_api_key">ITS CCTV API 키 (선택)</string>
+    <string name="settings_weather_source_its_api_key_empty">비워 두면 공개 테스트 키(test)로 동작합니다.</string>
+    <string name="road_cctv_title">주변 도로 CCTV</string>
+    <string name="road_cctv_load">주변 CCTV 불러오기</string>
+    <string name="road_cctv_reload">새로고침</string>
+    <string name="road_cctv_empty">주변에 고속도로·국도 CCTV가 없습니다.</string>
+    <string name="road_cctv_error_key">ITS API 키가 거절되었습니다. 날씨 소스 설정에서 확인해 주세요.</string>
+    <string name="road_cctv_error_network">연결하지 못했습니다. 네트워크를 확인하고 다시 시도해 주세요.</string>
+    <string name="road_cctv_error_server">CCTV 서비스 응답에 문제가 있습니다. 잠시 후 다시 시도해 주세요.</string>
+    <string name="road_cctv_unnamed">이름 없는 CCTV</string>
+    <string name="road_cctv_refreshing">오래된 목록을 새로 불러옵니다. 잠시 후 다시 선택해 주세요.</string>
+    <string name="road_cctv_open_external">영상 연결 실패 · 외부로 열기</string>
+    <string name="road_cctv_close">닫기</string>
 </resources>

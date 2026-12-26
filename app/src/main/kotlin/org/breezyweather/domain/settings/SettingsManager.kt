@@ -70,7 +70,8 @@ class SettingsManager private constructor(
             "&visibility" +
             "&pressure" +
             "&sun" +
-            "&moon"
+            "&moon" +
+            "&road_cctv"
         const val DEFAULT_DAILY_TREND_DISPLAY = "temperature" +
             "&air_quality" +
             "&wind" +

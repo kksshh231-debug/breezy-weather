@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import org.breezyweather.background.forecast.TodayForecastNotificationJob
 import org.breezyweather.background.forecast.TomorrowForecastNotificationJob
 import org.breezyweather.background.weather.WeatherUpdateJob
+import org.breezyweather.common.options.appearance.CardDisplay
 import org.breezyweather.common.options.appearance.DailyTrendDisplay
 import org.breezyweather.common.options.appearance.HourlyTrendDisplay
 import org.breezyweather.domain.settings.SettingsManager
@@ -288,6 +289,14 @@ object Migrations {
                                     }
                                 }
                             }
+                    }
+                }
+
+                if (oldVersion < 60210) {
+                    // 6.2.3-kma9: 카드 순서를 바꿔 저장해 둔 사용자에게도 도로 CCTV 카드를 한 번 추가한다
+                    val cards = SettingsManager.getInstance(context).cardDisplayList
+                    if (CardDisplay.CARD_ROAD_CCTV !in cards) {
+                        SettingsManager.getInstance(context).cardDisplayList = cards + CardDisplay.CARD_ROAD_CCTV
                     }
                 }
             }

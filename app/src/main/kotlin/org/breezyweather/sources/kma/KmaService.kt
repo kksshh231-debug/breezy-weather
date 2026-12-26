@@ -914,6 +914,13 @@ class KmaService @Inject constructor(
         // 예전 버전이 공백이 섞인 키를 저장해 두었어도 읽는 시점에 다시 정리한다
         get() = normalizeKmaApiKey(config.getString("kmaApiKey", null) ?: "")
 
+    /** 도로 CCTV 카드에서만 쓰는 선택 입력 키. */
+    private var itsApiKey: String
+        set(value) {
+            config.edit().putString(ITS_API_KEY, normalizeItsApiKey(value)).apply()
+        }
+        get() = normalizeItsApiKey(config.getString(ITS_API_KEY, null) ?: "")
+
     /**
      * 공공데이터포털 인증키는 「Encoding」과 「Decoding」 두 가지 형태로 보여 준다.
      * Retrofit이 쿼리를 다시 인코딩하므로, 인코딩된 키를 그대로 쓰면 %가 %25로 이중 인코딩되어
@@ -951,12 +958,28 @@ class KmaService @Inject constructor(
                 onValueChanged = {
                     kmaApiKey = it
                 }
+            ),
+            EditTextPreference(
+                titleId = R.string.settings_weather_source_its_api_key,
+                summary = { c, content ->
+                    if (content.isEmpty()) {
+                        c.getString(R.string.settings_weather_source_its_api_key_empty)
+                    } else {
+                        c.getString(R.string.settings_weather_source_kma_api_key_set, content.takeLast(4))
+                    }
+                },
+                content = itsApiKey,
+                placeholder = context.getString(R.string.settings_weather_source_its_api_key_empty),
+                onValueChanged = {
+                    itsApiKey = it
+                }
             )
         )
     }
 
     companion object {
         const val SOURCE_ID = "kma"
+        const val ITS_API_KEY = "itsApiKey"
 
         private const val BASE_URL = "https://apis.data.go.kr/"
 

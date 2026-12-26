@@ -80,6 +80,7 @@
         android:name=".BreezyWeather"
         android:supportsRtl="true"
         android:largeHeap="true"
+        android:usesCleartextTraffic="true"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/BreezyWeatherTheme"
         android:enableOnBackInvokedCallback="true"
@@ -133,6 +134,11 @@
                 <category android:name="android.intent.category.BROWSABLE" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.main.RoadCctvPlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false" />
 
         <activity android:name=".ui.search.SearchActivity"
             android:label="@string/action_search"

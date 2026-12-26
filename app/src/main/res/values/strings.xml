@@ -1352,4 +1352,17 @@
     <string name="knmi_weather_text_hail_with_sun" translatable="false">Hail with some sun</string>
     <string name="knmi_weather_text_slippery_due_to_sleet" translatable="false">Slipperiness due to sleet</string>
     <string name="knmi_weather_text_fog" translatable="false">@string/common_weather_text_fog</string>
+    <string name="settings_weather_source_its_api_key">ITS CCTV API key (optional)</string>
+    <string name="settings_weather_source_its_api_key_empty">Leave empty to use the public test key (test).</string>
+    <string name="road_cctv_title">Nearby road CCTV</string>
+    <string name="road_cctv_load">Load nearby CCTV</string>
+    <string name="road_cctv_reload">Refresh</string>
+    <string name="road_cctv_empty">No highway or national road CCTV nearby.</string>
+    <string name="road_cctv_error_key">The ITS API key was rejected. Check it in the weather source settings.</string>
+    <string name="road_cctv_error_network">Could not connect. Check your network and try again.</string>
+    <string name="road_cctv_error_server">The CCTV service did not respond properly. Try again later.</string>
+    <string name="road_cctv_unnamed">Unnamed CCTV</string>
+    <string name="road_cctv_refreshing">Refreshing an old list. Please tap the camera again.</string>
+    <string name="road_cctv_open_external">Video connection failed · Open externally</string>
+    <string name="road_cctv_close">Close</string>
 </resources>

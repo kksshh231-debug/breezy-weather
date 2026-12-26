@@ -44,6 +44,7 @@ import org.breezyweather.ui.main.adapters.main.holder.PollenViewHolder
 import org.breezyweather.ui.main.adapters.main.holder.PrecipitationNowcastViewHolder
 import org.breezyweather.ui.main.adapters.main.holder.PrecipitationViewHolder
 import org.breezyweather.ui.main.adapters.main.holder.PressureViewHolder
+import org.breezyweather.ui.main.adapters.main.holder.RoadCctvViewHolder
 import org.breezyweather.ui.main.adapters.main.holder.SunViewHolder
 import org.breezyweather.ui.main.adapters.main.holder.UvViewHolder
 import org.breezyweather.ui.main.adapters.main.holder.VisibilityViewHolder
@@ -168,6 +169,10 @@ class MainAdapter(
                 ) {
                     continue
                 }
+                // ITS는 국내 고속도로·국도만 제공한다
+                if (c === CardDisplay.CARD_ROAD_CCTV && !location.countryCode.equals("KR", ignoreCase = true)) {
+                    continue
+                }
                 mViewTypeList.add(getViewType(c))
             }
             mViewTypeList.add(ViewType.FOOTER)
@@ -199,6 +204,7 @@ class MainAdapter(
         ViewType.SUN -> SunViewHolder(parent)
         ViewType.MOON -> MoonViewHolder(parent)
         ViewType.CLOCK -> ClockViewHolder(parent)
+        ViewType.ROAD_CCTV -> RoadCctvViewHolder(parent)
         ViewType.FOOTER -> FooterViewHolder(ComposeView(parent.context))
         else -> FooterViewHolder(ComposeView(parent.context))
     }
@@ -356,6 +362,7 @@ class MainAdapter(
             CardDisplay.CARD_SUN -> ViewType.SUN
             CardDisplay.CARD_MOON -> ViewType.MOON
             CardDisplay.CARD_CLOCK -> ViewType.CLOCK
+            CardDisplay.CARD_ROAD_CCTV -> ViewType.ROAD_CCTV
         }
 
         private fun getCardDisplay(viewType: Int): CardDisplay? = when (viewType) {
@@ -373,6 +380,7 @@ class MainAdapter(
             ViewType.SUN -> CardDisplay.CARD_SUN
             ViewType.MOON -> CardDisplay.CARD_MOON
             ViewType.CLOCK -> CardDisplay.CARD_CLOCK
+            ViewType.ROAD_CCTV -> CardDisplay.CARD_ROAD_CCTV
             else -> null
         }
     }

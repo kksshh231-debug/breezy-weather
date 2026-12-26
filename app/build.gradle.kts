@@ -24,7 +24,7 @@ configure<ApplicationExtension> {
 
     defaultConfig {
         applicationId = "org.breezyweather"
-        versionCode = 60209
+        versionCode = 60210
         versionName = "6.2.3"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
@@ -68,7 +68,7 @@ configure<ApplicationExtension> {
     buildTypes {
         named("debug") {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-kma8"
+            versionNameSuffix = "-kma9"
         }
         named("release") {
             isShrinkResources = true
@@ -545,6 +545,9 @@ dependencies {
     implementation(libs.vico.views)
     implementation(libs.adaptiveiconview)
     implementation(libs.activity)
+
+    // 도로 CCTV(HLS) 재생
+    implementation(libs.bundles.media3)
 
     // utils.
     implementation(libs.suncalc)
