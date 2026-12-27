@@ -30,6 +30,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Test
 import java.io.IOException
+import java.util.Locale
 
 class ItsCctvRepositoryTest {
 
@@ -90,8 +91,8 @@ class ItsCctvRepositoryTest {
     @Test
     fun handlesEmptyAndInvalidResponses() {
         parseItsCctvResponse("""{"response":{"datacount":0}}""", lat, lon) shouldBe CctvResult.Empty
-        parseItsCctvResponse("", lat, lon) shouldBe CctvResult.ServerError
-        parseItsCctvResponse("<html></html>", lat, lon) shouldBe CctvResult.ServerError
+        parseItsCctvResponse("", lat, lon) shouldBe CctvResult.ServerError("EMPTY HTTP 200")
+        parseItsCctvResponse("<html></html>", lat, lon) shouldBe CctvResult.ServerError("HTML HTTP 200")
     }
 
     @Test
@@ -137,5 +138,75 @@ class ItsCctvRepositoryTest {
 
         val offline = ItsCctvRepository(client(mutableListOf()) { throw IOException("offline") })
         offline.findNearby(lat, lon, "key") shouldBe CctvResult.NetworkError
+    }
+
+    @Test
+    fun parsesXmlSuccess() {
+        val xml = """<?xml version="1.0" encoding="UTF-8"?>
+            <response>
+                <coordtype>1</coordtype>
+                <datacount>2</datacount>
+                <data>
+                    <cctvname>far</cctvname><cctvurl>http://example.invalid/far?a=1&amp;b=2</cctvurl>
+                    <coordy>35.25</coordy><coordx>$lon</coordx><cctvresolution/>
+                </data>
+                <data>
+                    <cctvname><![CDATA[near;]]></cctvname><cctvurl>https://example.invalid/near</cctvurl>
+                    <coordy>35.16</coordy><coordx>$lon</coordx><cctvresolution>720x480</cctvresolution>
+                </data>
+            </response>"""
+
+        val items = parseItsCctvResponse(xml, lat, lon).shouldBeInstanceOf<CctvResult.Success>().items
+
+        items.map { it.name } shouldBe listOf("near", "far")
+        items.first().resolution shouldBe "720x480"
+        items.last().url shouldBe "http://example.invalid/far?a=1&b=2"
+    }
+
+    @Test
+    fun recognizesXmlAuthError() {
+        val xml = "<response><header><resultCode>4</resultCode><resultMsg>인증키가 유효하지 않습니다.</resultMsg>" +
+            "</header><body/></response>"
+
+        parseItsCctvResponse(xml, lat, lon) shouldBe CctvResult.Unauthorized
+    }
+
+    @Test
+    fun describesHtmlErrorWithoutLeakingBody() = runBlocking<Unit> {
+        val html = "<!DOCTYPE html><html><body>35.150000 apiKey=secretkey https://example.invalid/</body></html>"
+        val repository = ItsCctvRepository(client(mutableListOf()) { 200 to html })
+
+        repository.findNearby(lat, lon, "secretkey") shouldBe CctvResult.ServerError("HTML HTTP 200")
+    }
+
+    @Test
+    fun keepsFirstErrorDetailAndRemovesSensitiveText() = runBlocking<Unit> {
+        val message = "limit secretkey 35.150000 https://example.invalid/?minX=1"
+        val repository = ItsCctvRepository(
+            client(mutableListOf()) { url ->
+                if (url.queryParameter("type") == "all") {
+                    429 to """{"header":{"resultCode":22,"resultMsg":"$message"}}"""
+                } else {
+                    500 to ""
+                }
+            }
+        )
+
+        repository.findNearby(lat, lon, "secretkey") shouldBe CctvResult.ServerError("HTTP 429 22 limit")
+    }
+
+    @Test
+    fun sendsFixedDecimalCoordinatesInAnyLocale() = runBlocking<Unit> {
+        val previous = Locale.getDefault()
+        val requests = mutableListOf<HttpUrl>()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            ItsCctvRepository(client(requests) { 200 to body(row("a", lat)) }).findNearby(lat, lon, "")
+        } finally {
+            Locale.setDefault(previous)
+        }
+
+        requests.single().queryParameter("minX") shouldBe "126.730000"
+        requests.single().queryParameter("maxY") shouldBe "35.270000"
     }
 }

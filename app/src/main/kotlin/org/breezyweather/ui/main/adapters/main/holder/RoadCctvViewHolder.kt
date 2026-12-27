@@ -87,11 +87,15 @@ class RoadCctvViewHolder(parent: ViewGroup) : AbstractMainCardViewHolder(
             CctvResult.Empty -> R.string.road_cctv_empty
             CctvResult.Unauthorized -> R.string.road_cctv_error_key
             CctvResult.NetworkError -> R.string.road_cctv_error_network
-            CctvResult.ServerError -> R.string.road_cctv_error_server
+            is CctvResult.ServerError -> R.string.road_cctv_error_server
             is CctvResult.Success, null -> null
         }
         messageView.visibility = if (message != null) View.VISIBLE else View.GONE
-        message?.let { messageView.setText(it) }
+        message?.let {
+            val detail = (state.result as? CctvResult.ServerError)?.detail
+            val text = activity.getString(it)
+            messageView.text = if (detail == null) text else "$text\n($detail)"
+        }
 
         listView.removeAllViews()
         (state.result as? CctvResult.Success)?.items?.forEach { cctv ->
