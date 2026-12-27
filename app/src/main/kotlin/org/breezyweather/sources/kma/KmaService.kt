@@ -852,7 +852,11 @@ class KmaService @Inject constructor(
     override val knownAmbiguousCountryCodes: Array<String> = emptyArray()
 
     override val locationSearchAttribution by lazy {
-        if (isKoreanLocale) "대한민국 행정구역(행정안전부 기준)" else "Korean administrative divisions"
+        if (isKoreanLocale) {
+            "대한민국 행정구역(행정안전부 기준) • 지도 데이터 © OpenStreetMap contributors"
+        } else {
+            "Korean administrative divisions • Map data © OpenStreetMap contributors"
+        }
     }
 
     /**
@@ -862,6 +866,9 @@ class KmaService @Inject constructor(
     private val mFallbackGeocodingApi: OpenMeteoGeocodingApi by lazy {
         client.baseUrl(FALLBACK_GEOCODING_BASE_URL).build().create(OpenMeteoGeocodingApi::class.java)
     }
+
+    /** Open-Meteo에도 없는 동·도로명을 찾는 마지막 폴백. */
+    private val mNominatimSearch by lazy { KmaNominatimSearch() }
 
     override fun requestLocationSearch(
         context: Context,
@@ -894,6 +901,13 @@ class KmaService @Inject constructor(
                     )
                 }
         }.onErrorReturnItem(emptyList())
+            .flatMap { results ->
+                if (results.isNotEmpty()) {
+                    Observable.just(results)
+                } else {
+                    Observable.fromCallable { mNominatimSearch.search(query) }
+                }
+            }
     }
 
     /* ------------------------------------------------------------------ */

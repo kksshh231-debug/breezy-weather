@@ -146,4 +146,13 @@ class KmaLocationsTest {
         KmaLocations.search("").size shouldBe 0
         KmaLocations.search("없는지명").size shouldBe 0
     }
+
+    @Test
+    fun findsDistrictByMergedProvinceAliases() {
+        listOf("전남광주 서구", "전남광주특별시 서구").forEach { query ->
+            val top = first(query)
+            top.province shouldBe "전남광주통합특별시"
+            top.name shouldBe "서구"
+        }
+    }
 }
