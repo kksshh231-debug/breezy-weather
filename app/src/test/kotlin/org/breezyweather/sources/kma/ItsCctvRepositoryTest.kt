@@ -34,8 +34,8 @@ import java.util.Locale
 
 class ItsCctvRepositoryTest {
 
-    private val lat = 35.15
-    private val lon = 126.85
+    private val lat = 36.5
+    private val lon = 127.5
 
     private fun row(name: String, latitude: Double, url: String = "http://example.invalid/$name") =
         """{"cctvname":"$name","cctvurl":"$url","coordy":"$latitude","coordx":$lon,"cctvresolution":""}"""
@@ -61,7 +61,7 @@ class ItsCctvRepositoryTest {
 
     @Test
     fun parsesAndSortsByDistance() {
-        val result = parseItsCctvResponse(body(row("far", 35.25), row("near", 35.16)), lat, lon)
+        val result = parseItsCctvResponse(body(row("far", 36.6), row("near", 36.51)), lat, lon)
 
         val items = result.shouldBeInstanceOf<CctvResult.Success>().items
         items.map { it.name } shouldBe listOf("near", "far")
@@ -109,26 +109,57 @@ class ItsCctvRepositoryTest {
 
         repository.findNearby(lat, lon, "") shouldBe CctvResult.Empty
 
-        requests.map { it.queryParameter("type") } shouldBe listOf("all", "ex", "its", "all", "ex", "its")
+        requests.map { it.queryParameter("type") } shouldBe listOf("ex", "its", "ex", "its")
         requests.first().queryParameter("apiKey") shouldBe "test"
         requests.last().queryParameter("minY")!!.toDouble() shouldBe (lat - 0.25 plusOrMinus 1e-9)
     }
 
     @Test
-    fun fallsBackToSeparateRoadTypes() = runBlocking<Unit> {
+    fun mergesBothRoadTypesEvenWhenExpresswaySucceeds() = runBlocking<Unit> {
+        val requests = mutableListOf<HttpUrl>()
+        val shared = row("shared", 36.55)
         val repository = ItsCctvRepository(
-            client(mutableListOf()) { url ->
-                when (url.queryParameter("type")) {
-                    "all" -> 500 to ""
-                    "ex" -> 200 to body(row("ex", 35.2))
-                    else -> 200 to body(row("its", 35.17))
+            client(requests) { url ->
+                if (url.queryParameter("type") == "ex") {
+                    200 to body(row("ex-far", 36.6), shared)
+                } else {
+                    200 to body(shared, row("its-near", 36.51))
                 }
             }
         )
 
         val result = repository.findNearby(lat, lon, "key")
 
-        result.shouldBeInstanceOf<CctvResult.Success>().items.map { it.name } shouldBe listOf("its", "ex")
+        requests.map { it.queryParameter("type") } shouldBe listOf("ex", "its")
+        requests.map { it.queryParameter("cctvType") } shouldBe listOf("1", "1")
+        result.shouldBeInstanceOf<CctvResult.Success>().items.map { it.name } shouldBe
+            listOf("its-near", "shared", "ex-far")
+    }
+
+    @Test
+    fun removesDuplicateUrls() {
+        val url = "http://example.invalid/same"
+
+        val result = parseItsCctvResponse(body(row("a", 36.51, url), row("b", 36.52, url)), lat, lon)
+
+        result.shouldBeInstanceOf<CctvResult.Success>().items.map { it.name } shouldBe listOf("a")
+    }
+
+    @Test
+    fun keepsSuccessWhenOneRoadTypeFails() = runBlocking<Unit> {
+        listOf("ex", "its").forEach { working ->
+            listOf(500 to "", 200 to body()).forEach { other ->
+                val repository = ItsCctvRepository(
+                    client(mutableListOf()) { url ->
+                        if (url.queryParameter("type") == working) 200 to body(row(working, 36.51)) else other
+                    }
+                )
+
+                val result = repository.findNearby(lat, lon, "key")
+
+                result.shouldBeInstanceOf<CctvResult.Success>().items.map { it.name } shouldBe listOf(working)
+            }
+        }
     }
 
     @Test
@@ -148,11 +179,11 @@ class ItsCctvRepositoryTest {
                 <datacount>2</datacount>
                 <data>
                     <cctvname>far</cctvname><cctvurl>http://example.invalid/far?a=1&amp;b=2</cctvurl>
-                    <coordy>35.25</coordy><coordx>$lon</coordx><cctvresolution/>
+                    <coordy>36.6</coordy><coordx>$lon</coordx><cctvresolution/>
                 </data>
                 <data>
                     <cctvname><![CDATA[near;]]></cctvname><cctvurl>https://example.invalid/near</cctvurl>
-                    <coordy>35.16</coordy><coordx>$lon</coordx><cctvresolution>720x480</cctvresolution>
+                    <coordy>36.51</coordy><coordx>$lon</coordx><cctvresolution>720x480</cctvresolution>
                 </data>
             </response>"""
 
@@ -173,7 +204,7 @@ class ItsCctvRepositoryTest {
 
     @Test
     fun describesHtmlErrorWithoutLeakingBody() = runBlocking<Unit> {
-        val html = "<!DOCTYPE html><html><body>35.150000 apiKey=secretkey https://example.invalid/</body></html>"
+        val html = "<!DOCTYPE html><html><body>36.500000 apiKey=secretkey https://example.invalid/</body></html>"
         val repository = ItsCctvRepository(client(mutableListOf()) { 200 to html })
 
         repository.findNearby(lat, lon, "secretkey") shouldBe CctvResult.ServerError("HTML HTTP 200")
@@ -181,10 +212,10 @@ class ItsCctvRepositoryTest {
 
     @Test
     fun keepsFirstErrorDetailAndRemovesSensitiveText() = runBlocking<Unit> {
-        val message = "limit secretkey 35.150000 https://example.invalid/?minX=1"
+        val message = "limit secretkey 36.500000 https://example.invalid/?minX=1"
         val repository = ItsCctvRepository(
             client(mutableListOf()) { url ->
-                if (url.queryParameter("type") == "all") {
+                if (url.queryParameter("type") == "ex") {
                     429 to """{"header":{"resultCode":22,"resultMsg":"$message"}}"""
                 } else {
                     500 to ""
@@ -206,7 +237,7 @@ class ItsCctvRepositoryTest {
             Locale.setDefault(previous)
         }
 
-        requests.single().queryParameter("minX") shouldBe "126.730000"
-        requests.single().queryParameter("maxY") shouldBe "35.270000"
+        requests.first().queryParameter("minX") shouldBe "127.380000"
+        requests.first().queryParameter("maxY") shouldBe "36.620000"
     }
 }

@@ -68,7 +68,9 @@ class HeaderViewHolder(parent: ViewGroup) : AbstractMainViewHolder(
 
         if (BreezyWeather.instance.debugMode) {
             timezoneText.visibility = View.VISIBLE
-            timezoneText.text = arrayOf(location.countryCode, location.timeZone.id).joinToString(
+            // 화면 표시만 줄여 쓴다. 시간 계산에는 location.timeZone을 그대로 쓴다
+            val timeZoneLabel = location.timeZone.id.let { if (it == "Asia/Seoul") "KST" else it }
+            timezoneText.text = arrayOf(location.countryCode, timeZoneLabel).joinToString(
                 context.getString(R.string.dot_separator)
             )
         }

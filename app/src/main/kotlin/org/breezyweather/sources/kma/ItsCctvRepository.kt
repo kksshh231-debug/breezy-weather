@@ -81,33 +81,28 @@ class ItsCctvRepository(
     suspend fun findNearby(latitude: Double, longitude: Double, apiKey: String): CctvResult {
         val key = effectiveItsApiKey(apiKey)
         for (radius in SEARCH_RADII) {
-            var result = request(latitude, longitude, radius, key, "all")
+            // ITS 사양의 type은 ex(고속도로)·its(국도)뿐이라 둘 다 받아 합친다
+            val expressway = request(latitude, longitude, radius, key, "ex")
             // 연결 자체가 안 되거나 키가 거절된 경우에는 다시 불러도 같으므로 바로 끝낸다
-            if (result is CctvResult.NetworkError || result is CctvResult.Unauthorized) return result
-            // ITS 사양의 type은 ex·its뿐이라, all이 빈 목록을 돌려줘도 나눠서 다시 확인한다
-            if (result !is CctvResult.Success) {
-                result = merge(
-                    result,
-                    request(latitude, longitude, radius, key, "ex"),
-                    request(latitude, longitude, radius, key, "its")
-                )
-            }
+            if (expressway is CctvResult.NetworkError || expressway is CctvResult.Unauthorized) return expressway
+            val result = merge(expressway, request(latitude, longitude, radius, key, "its"))
             if (result !is CctvResult.Empty) return result
         }
         return CctvResult.Empty
     }
 
-    private fun merge(all: CctvResult, ex: CctvResult, its: CctvResult): CctvResult {
-        val separate = listOf(ex, its)
-        val items = separate
+    /** 한쪽이라도 목록을 받았으면 성공으로 본다. */
+    private fun merge(expressway: CctvResult, nationalRoad: CctvResult): CctvResult {
+        val both = listOf(expressway, nationalRoad)
+        val items = both
             .filterIsInstance<CctvResult.Success>()
             .flatMap { it.items }
         if (items.isNotEmpty()) return CctvResult.Success(nearest(items))
 
-        val failures = separate.filter { it !is CctvResult.Empty }
+        val failures = both.filter { it !is CctvResult.Empty }
         if (failures.isEmpty()) return CctvResult.Empty
         return failures.firstOrNull { it is CctvResult.Unauthorized }
-            ?: (listOf(all) + failures).firstOrNull { it is CctvResult.ServerError && it.detail != null }
+            ?: failures.firstOrNull { it is CctvResult.ServerError && it.detail != null }
             ?: failures.first()
     }
 
@@ -189,6 +184,7 @@ internal fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double)
 }
 
 private fun nearest(items: List<RoadCctv>): List<RoadCctv> = items
+    .distinctBy { it.url }
     .distinctBy { Triple(it.name, it.latitude, it.longitude) }
     .sortedBy { it.distanceKm }
     .take(MAX_CCTV_COUNT)
