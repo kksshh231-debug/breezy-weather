@@ -148,6 +148,28 @@ class KmaLocationsTest {
     }
 
     @Test
+    fun findsUpperDistrictWhenDongOrRoadIsAdded() {
+        listOf("광주 서구 예시동", "광주 서구 예시로 12").forEach { query ->
+            val top = first(query)
+            top.province shouldBe "전남광주통합특별시"
+            top.name shouldBe "서구"
+        }
+    }
+
+    @Test
+    fun choosesCityCctvMapByRegion() {
+        val gwangju = "https://www.gjtic.go.kr/cctv"
+        val nationwide = "https://www.utic.go.kr/map/map.do"
+
+        kmaCityCctvUrl("전남광주통합특별시", "서구") shouldBe gwangju
+        kmaCityCctvUrl("광주광역시", null) shouldBe gwangju
+        kmaCityCctvUrl(null, "광주") shouldBe gwangju
+        kmaCityCctvUrl("경기도", "광주시") shouldBe nationwide
+        kmaCityCctvUrl("서울특별시", "강남구") shouldBe nationwide
+        kmaCityCctvUrl(null, null) shouldBe nationwide
+    }
+
+    @Test
     fun findsDistrictByMergedProvinceAliases() {
         listOf("전남광주 서구", "전남광주특별시 서구").forEach { query ->
             val top = first(query)

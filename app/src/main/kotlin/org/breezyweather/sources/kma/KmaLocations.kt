@@ -430,8 +430,28 @@ internal object KmaLocations {
 
     /**
      * 한글 검색어로 행정구역을 찾는다. 일치도가 높은 순서로, 같으면 시·도 → 시 → 군 → 구 순서로 준다.
+     *
+     * 동·도로명까지 붙은 검색어(`서울 강남구 역삼동`)는 목록에 없으므로,
+     * 그때는 상세 지명을 뗀 상위 행정구역을 돌려준다.
      */
     fun search(query: String, limit: Int = 20): List<KmaPlace> {
+        val exact = searchName(query, limit)
+        if (exact.isNotEmpty()) return exact
+
+        val words = query.trim().split(spaceRegex)
+        val parents = words.dropLastWhile { isDetailWord(it) }
+        return if (parents.isEmpty() || parents.size == words.size) {
+            emptyList()
+        } else {
+            searchName(parents.joinToString(" "), limit)
+        }
+    }
+
+    /** 동·읍·면·리·도로명과 번지 */
+    private fun isDetailWord(word: String): Boolean =
+        word.isNotEmpty() && (word.last() in "동읍면리로길가" || word.last().isDigit())
+
+    private fun searchName(query: String, limit: Int): List<KmaPlace> {
         val keyword = normalize(query)
         if (keyword.isEmpty()) return emptyList()
 

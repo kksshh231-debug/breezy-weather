@@ -30,6 +30,14 @@
             android:layout_marginTop="@dimen/small_margin"
             android:text="@string/road_cctv_load" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/road_cctv_city_map"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/large_margin"
+            android:text="@string/road_cctv_city_map" />
+
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/road_cctv_progress"
             android:layout_width="match_parent"

@@ -1361,6 +1361,8 @@
     <string name="road_cctv_error_key">The ITS API key was rejected. Check it in the weather source settings.</string>
     <string name="road_cctv_error_network">Could not connect. Check your network and try again.</string>
     <string name="road_cctv_error_server">The CCTV service did not respond properly. Try again later.</string>
+    <string name="road_cctv_city_map">City intersection CCTV map</string>
+    <string name="road_cctv_no_browser">No web browser was found to open the map.</string>
     <string name="road_cctv_unnamed">Unnamed CCTV</string>
     <string name="road_cctv_refreshing">Refreshing an old list. Please tap the camera again.</string>
     <string name="road_cctv_open_external">Video connection failed · Open externally</string>

@@ -33,14 +33,31 @@ import java.util.concurrent.TimeUnit
  * 사용 정책상 앱을 알리는 User-Agent가 필요하고, 입력 중 자동 검색에는 쓸 수 없다(검색 버튼을 눌렀을 때만 호출된다).
  * 앱 공용 클라이언트는 디버그 빌드에서 주소 전체를 로그에 남기므로, 검색어가 남지 않게 전용 클라이언트를 쓴다.
  */
+internal sealed interface NominatimResult {
+    data class Success(val items: List<LocationAddressInfo>) : NominatimResult
+
+    /** HTTP 403: 사용 정책에 걸려 거절됨 */
+    data object Blocked : NominatimResult
+
+    /** HTTP 429: 요청이 너무 잦음 */
+    data object RateLimited : NominatimResult
+
+    /** 네트워크 오류나 그 밖의 HTTP 오류 */
+    data object Failed : NominatimResult
+}
+
 internal class KmaNominatimSearch(
     private val client: OkHttpClient = defaultClient,
 ) {
 
-    /** 네트워크·서버·해석 오류는 모두 빈 목록이 된다. */
-    fun search(query: String): List<LocationAddressInfo> {
+    /** 실패 원인이 필요 없을 때 쓴다. 모든 오류는 빈 목록이 된다. */
+    fun search(query: String): List<LocationAddressInfo> =
+        (searchWithStatus(query) as? NominatimResult.Success)?.items.orEmpty()
+
+    /** 빈 검색어와 한 글자 검색어는 요청하지 않는다. 검색어는 로그에 남기지 않는다. */
+    fun searchWithStatus(query: String): NominatimResult {
         val keyword = query.trim()
-        if (keyword.isEmpty()) return emptyList()
+        if (keyword.length < MIN_QUERY_LENGTH) return NominatimResult.Success(emptyList())
 
         val url = BASE_URL.toHttpUrl().newBuilder()
             .addQueryParameter("format", "jsonv2")
@@ -52,18 +69,25 @@ internal class KmaNominatimSearch(
             .build()
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "BreezyKMA")
+            .header("User-Agent", "BreezyKMA/6.2.3 (Android)")
             .build()
         return try {
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) parseKmaNominatimResponse(response.body.string()) else emptyList()
+                when {
+                    response.isSuccessful ->
+                        NominatimResult.Success(parseKmaNominatimResponse(response.body.string()))
+                    response.code == 403 -> NominatimResult.Blocked
+                    response.code == 429 -> NominatimResult.RateLimited
+                    else -> NominatimResult.Failed
+                }
             }
         } catch (e: IOException) {
-            emptyList()
+            NominatimResult.Failed
         }
     }
 
     companion object {
+        private const val MIN_QUERY_LENGTH = 2
         private const val BASE_URL = "https://nominatim.openstreetmap.org/search"
 
         private val defaultClient: OkHttpClient by lazy {
@@ -94,6 +118,10 @@ internal fun parseKmaNominatimResponse(body: String): List<LocationAddressInfo> 
         .distinctBy { Triple(it.admin1, it.city, it.district) }
 }
 
+/** 통합특별시 안에서는 `city`에 광역시 이름이나 약칭 `광주`가 올 수 있다. */
+private fun isMergedGwangju(province: String?, city: String?): Boolean =
+    province?.contains("전남광주통합특별시") == true && (city == "광주" || city == "광주광역시")
+
 private fun toAddressInfo(result: JsonObject): LocationAddressInfo? {
     val latitude = result.string("lat")?.toDoubleOrNull() ?: return null
     val longitude = result.string("lon")?.toDoubleOrNull() ?: return null
@@ -101,8 +129,9 @@ private fun toAddressInfo(result: JsonObject): LocationAddressInfo? {
     fun part(vararg keys: String): String? = keys.firstNotNullOfOrNull { address.string(it) }
 
     val cityName = part("city")
-    val isMetropolitan = cityName != null && METROPOLITAN_SUFFIXES.any { cityName.endsWith(it) }
-    val province = part("province", "state") ?: cityName?.takeIf { isMetropolitan }
+    val hasMetropolitanName = cityName != null && METROPOLITAN_SUFFIXES.any { cityName.endsWith(it) }
+    val province = part("province", "state") ?: cityName?.takeIf { hasMetropolitanName }
+    val isMetropolitan = hasMetropolitanName || isMergedGwangju(province, cityName)
     val gu = part("borough", "city_district", "district")
     val town = part("town", "village")
     val dong = part("suburb", "quarter", "neighbourhood")

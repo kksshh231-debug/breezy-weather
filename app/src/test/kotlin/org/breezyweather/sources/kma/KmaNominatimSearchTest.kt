@@ -104,10 +104,56 @@ class KmaNominatimSearchTest {
 
         search.search(" 역삼동 ") shouldHaveSize 1
 
-        userAgent shouldBe "BreezyKMA"
+        userAgent shouldBe "BreezyKMA/6.2.3 (Android)"
         url!!.queryParameter("q") shouldBe "역삼동"
         url!!.queryParameter("countrycodes") shouldBe "kr"
         url!!.queryParameter("accept-language") shouldBe "ko"
+    }
+
+    @Test
+    fun treatsMergedGwangjuAsMetropolitan() {
+        listOf("광주", "광주광역시").forEach { city ->
+            val body = """[{"lat":"35.150000","lon":"126.890000","name":"예시로",
+                "address":{"road":"예시로","borough":"서구","city":"$city","province":"전남광주통합특별시"}}]"""
+
+            val result = parseKmaNominatimResponse(body).single()
+
+            result.admin1 shouldBe "전남광주통합특별시"
+            result.city shouldBe "서구"
+            result.district shouldBe "예시로"
+        }
+    }
+
+    @Test
+    fun mergesLocalAndRemoteWithoutDuplicates() {
+        val local = KmaLocations.search("광주 서구").map { kmaAddressInfo(it) }
+        val remote = parseKmaNominatimResponse(
+            """[{"lat":"35.150000","lon":"126.890000","name":"서구",
+                "address":{"borough":"서구","city":"광주","province":"전남광주통합특별시"}},$dong]"""
+        )
+
+        val merged = mergeKmaSearchResults(local, remote)
+
+        merged shouldHaveSize local.size + 1
+        merged.take(local.size) shouldBe local
+        merged.last().district shouldBe "역삼동"
+    }
+
+    @Test
+    fun skipsRequestForShortQueries() {
+        var requests = 0
+        val search = KmaNominatimSearch(client(200, "[]") { _, _ -> requests++ })
+
+        listOf("", "  ", "동", " 동 ").forEach { search.search(it) shouldBe emptyList() }
+
+        requests shouldBe 0
+    }
+
+    @Test
+    fun distinguishesFailureCauses() {
+        KmaNominatimSearch(client(403, "")).searchWithStatus("역삼동") shouldBe NominatimResult.Blocked
+        KmaNominatimSearch(client(429, "")).searchWithStatus("역삼동") shouldBe NominatimResult.RateLimited
+        KmaNominatimSearch(client(500, "")).searchWithStatus("역삼동") shouldBe NominatimResult.Failed
     }
 
     @Test

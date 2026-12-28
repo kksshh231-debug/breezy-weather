@@ -38,8 +38,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.rxjava3.core.Observable
 import org.breezyweather.R
 import org.breezyweather.common.exceptions.ApiKeyMissingException
+import org.breezyweather.common.exceptions.ApiLimitReachedException
 import org.breezyweather.common.exceptions.ApiUnauthorizedException
 import org.breezyweather.common.exceptions.InvalidOrIncompleteDataException
+import org.breezyweather.common.exceptions.LocationSearchException
 import org.breezyweather.common.extensions.code
 import org.breezyweather.common.extensions.currentLocale
 import org.breezyweather.common.extensions.getCountryName
@@ -867,7 +869,7 @@ class KmaService @Inject constructor(
         client.baseUrl(FALLBACK_GEOCODING_BASE_URL).build().create(OpenMeteoGeocodingApi::class.java)
     }
 
-    /** Open-Meteo에도 없는 동·도로명을 찾는 마지막 폴백. */
+    /** 내장 목록에 없는 동·도로명을 찾는다. */
     private val mNominatimSearch by lazy { KmaNominatimSearch() }
 
     override fun requestLocationSearch(
@@ -875,12 +877,31 @@ class KmaService @Inject constructor(
         query: String,
     ): Observable<List<LocationAddressInfo>> {
         val local = KmaLocations.search(query).map { kmaAddressInfo(it) }
-        if (local.isNotEmpty()) {
-            return Observable.just(local)
-        }
 
-        // 내장 목록에 없는 검색어는 Open-Meteo로 넘긴다. 네트워크가 끊겨도 검색 화면이
-        // 깨지지 않도록 오류는 빈 목록으로 바꾼다(오류 대화상자를 띄우지 않는다).
+        // 내장 행정구역과 Nominatim(동·도로명) 결과를 함께 보여 준다
+        return Observable.fromCallable { mNominatimSearch.searchWithStatus(query) }
+            .flatMap { remote ->
+                val merged = mergeKmaSearchResults(local, (remote as? NominatimResult.Success)?.items.orEmpty())
+                if (merged.isNotEmpty()) {
+                    Observable.just(merged)
+                } else {
+                    requestFallbackSearch(context, query).flatMap { results ->
+                        val error = nominatimSearchError(remote)
+                        if (results.isEmpty() && error != null) {
+                            Observable.error(error)
+                        } else {
+                            Observable.just(results)
+                        }
+                    }
+                }
+            }
+    }
+
+    /** 내장 목록과 Nominatim이 모두 비었을 때만 쓴다. 오류는 빈 목록이 된다. */
+    private fun requestFallbackSearch(
+        context: Context,
+        query: String,
+    ): Observable<List<LocationAddressInfo>> {
         return mFallbackGeocodingApi.getLocations(
             name = query.trim(),
             count = 20,
@@ -901,13 +922,6 @@ class KmaService @Inject constructor(
                     )
                 }
         }.onErrorReturnItem(emptyList())
-            .flatMap { results ->
-                if (results.isNotEmpty()) {
-                    Observable.just(results)
-                } else {
-                    Observable.fromCallable { mNominatimSearch.search(query) }
-                }
-            }
     }
 
     /* ------------------------------------------------------------------ */
@@ -1006,6 +1020,20 @@ class KmaService @Inject constructor(
 /* ------------------------------------------------------------------ */
 /* 위치 검색 결과 변환 (Context 없이 동작해 단위 테스트로 검증한다)    */
 /* ------------------------------------------------------------------ */
+
+/** 앞의 목록을 우선해 (시·도, 시·군·구, 상세 지역)이 같은 결과를 하나로 합친다. */
+internal fun mergeKmaSearchResults(
+    local: List<LocationAddressInfo>,
+    remote: List<LocationAddressInfo>,
+): List<LocationAddressInfo> = (local + remote).distinctBy { Triple(it.admin1, it.city, it.district) }
+
+/** 결과가 하나도 없을 때, Nominatim 실패를 화면의 오류 안내로 바꾼다. */
+private fun nominatimSearchError(result: NominatimResult): Exception? = when (result) {
+    is NominatimResult.Success -> null
+    NominatimResult.Blocked -> ApiUnauthorizedException()
+    NominatimResult.RateLimited -> ApiLimitReachedException()
+    NominatimResult.Failed -> LocationSearchException()
+}
 
 /**
  * 내장 행정구역을 앱의 위치 정보로 바꾼다.

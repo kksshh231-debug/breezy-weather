@@ -16,6 +16,9 @@
 
 package org.breezyweather.ui.main.adapters.main.holder
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -36,6 +39,7 @@ import org.breezyweather.sources.kma.KmaService
 import org.breezyweather.sources.kma.RoadCctv
 import org.breezyweather.sources.kma.RoadCctvState
 import org.breezyweather.sources.kma.RoadCctvStore
+import org.breezyweather.sources.kma.kmaCityCctvUrl
 import org.breezyweather.ui.main.RoadCctvPlayerActivity
 import org.breezyweather.ui.theme.resource.providers.ResourceProvider
 import java.util.Locale
@@ -47,6 +51,7 @@ class RoadCctvViewHolder(parent: ViewGroup) : AbstractMainCardViewHolder(
     private val progressView: LinearProgressIndicator = itemView.findViewById(R.id.road_cctv_progress)
     private val messageView: TextView = itemView.findViewById(R.id.road_cctv_message)
     private val listView: LinearLayout = itemView.findViewById(R.id.road_cctv_list)
+    private val cityMapButton: MaterialButton = itemView.findViewById(R.id.road_cctv_city_map)
     private var collectJob: Job? = null
 
     override fun onBindView(
@@ -63,12 +68,23 @@ class RoadCctvViewHolder(parent: ViewGroup) : AbstractMainCardViewHolder(
             .orEmpty()
         val load = { RoadCctvStore.load(location.latitude, location.longitude, apiKey) }
         loadButton.setOnClickListener { load() }
+        cityMapButton.setOnClickListener {
+            openInBrowser(activity, kmaCityCctvUrl(location.admin1, location.city))
+        }
 
         collectJob?.cancel()
         collectJob = activity.lifecycleScope.launch {
             RoadCctvStore.state(location.latitude, location.longitude, apiKey).collect { state ->
                 render(activity, state, load)
             }
+        }
+    }
+
+    private fun openInBrowser(activity: BreezyActivity, url: String) {
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            SnackbarHelper.showSnackbar(activity.getString(R.string.road_cctv_no_browser))
         }
     }
 

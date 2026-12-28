@@ -841,6 +841,8 @@
     <string name="road_cctv_error_key">ITS API 키가 거절되었습니다. 날씨 소스 설정에서 확인해 주세요.</string>
     <string name="road_cctv_error_network">연결하지 못했습니다. 네트워크를 확인하고 다시 시도해 주세요.</string>
     <string name="road_cctv_error_server">CCTV 서비스 응답에 문제가 있습니다. 잠시 후 다시 시도해 주세요.</string>
+    <string name="road_cctv_city_map">시내 교차로 CCTV 보기</string>
+    <string name="road_cctv_no_browser">웹 브라우저를 찾을 수 없어 열지 못했습니다.</string>
     <string name="road_cctv_unnamed">이름 없는 CCTV</string>
     <string name="road_cctv_refreshing">오래된 목록을 새로 불러옵니다. 잠시 후 다시 선택해 주세요.</string>
     <string name="road_cctv_open_external">영상 연결 실패 · 외부로 열기</string>
